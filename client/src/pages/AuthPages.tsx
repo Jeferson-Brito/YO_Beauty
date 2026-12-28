@@ -1,5 +1,5 @@
 import { orderStatusLabel } from '../utils/order-status';
-import { ArrowRight, ChevronRight, Heart, LogOut, Mail, Package, ShoppingBag, Sparkles, UserRound } from 'lucide-react';
+import { ArrowRight, ChevronRight, Eye, EyeOff, Heart, LogOut, Mail, Package, ShieldCheck, ShoppingBag, Sparkles, UserRound } from 'lucide-react';
 import { LineThumb } from '../components/catalog/LineThumb';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState, type ReactNode } from 'react';
@@ -30,6 +30,7 @@ const registerSchema = z
       .min(8, 'A senha deve ter pelo menos 8 caracteres.')
       .regex(/[A-Za-z]/, 'Inclua ao menos uma letra.')
       .regex(/[0-9]/, 'Inclua ao menos um número.'),
+    acceptedTerms: z.boolean().refine((value) => value, 'Aceite os termos de uso e a política de privacidade.'),
   })
   .refine((value) => value.email.toLowerCase() === value.emailConfirm.toLowerCase(), {
     message: 'Os e-mails não coincidem.',
@@ -47,6 +48,7 @@ export function LoginPage() {
   const destination = nextPath(params.get('next'));
   const { refreshUser } = useShop();
   const [error, setError] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const form = useForm<z.infer<typeof loginSchema>>({ resolver: zodResolver(loginSchema) });
 
   async function submit(values: z.infer<typeof loginSchema>) {
@@ -74,7 +76,7 @@ export function LoginPage() {
   }
 
   return (
-    <AuthShell title="Entrar" subtitle="Acesse sua conta para acompanhar pedidos.">
+    <AuthShell title="Que bom ter você de volta" subtitle="Entre para acompanhar seus pedidos, rever favoritos e deixar suas próximas escolhas sempre por perto.">
       <GoogleAuthButton onCredential={(credential) => void enterWithGoogle(credential)} onError={setError} />
       {error ? <p role="alert" className="mt-3 text-sm text-magenta-700">{error}</p> : null}
       <p className="my-4 text-center text-xs tracking-wide text-ink-500 uppercase">ou</p>
@@ -83,10 +85,10 @@ export function LoginPage() {
           <input type="email" autoComplete="username" className="field" {...form.register('email')} />
         </Field>
         <Field label="Senha" error={form.formState.errors.password?.message}>
-          <input type="password" autoComplete="current-password" className="field" {...form.register('password')} />
+          <div className="relative"><input type={showPassword ? 'text' : 'password'} autoComplete="current-password" className="field pr-12" {...form.register('password')} /><button type="button" className="password-toggle" aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'} aria-pressed={showPassword} onClick={() => setShowPassword((value) => !value)}>{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}</button></div>
         </Field>
         <button type="submit" className="btn-cart" disabled={form.formState.isSubmitting}>
-          Entrar
+          {form.formState.isSubmitting ? 'Entrando…' : 'Entrar na minha conta'}
         </button>
       </form>
       <p className="mt-4 text-sm">
@@ -105,10 +107,9 @@ export function RegisterPage() {
   const destination = nextPath(params.get('next'));
   const { refreshUser } = useShop();
   const [error, setError] = useState('');
-  const form = useForm<z.input<typeof registerSchema>>({ resolver: zodResolver(registerSchema) });
-  const email = form.watch('email');
-  const emailConfirm = form.watch('emailConfirm');
-  const emailReady = Boolean(email && emailConfirm && email.trim().toLowerCase() === emailConfirm.trim().toLowerCase() && z.string().email().safeParse(email.trim()).success);
+  const [showPassword, setShowPassword] = useState(false);
+  const form = useForm<z.input<typeof registerSchema>>({ resolver: zodResolver(registerSchema), defaultValues: { acceptedTerms: false } });
+  const termsAccepted = form.watch('acceptedTerms') === true;
 
   async function submit(values: z.input<typeof registerSchema>) {
     setError('');
@@ -118,6 +119,7 @@ export function RegisterPage() {
         lastName: values.lastName,
         email: values.email,
         password: values.password,
+        acceptedTerms: values.acceptedTerms,
       });
       await refreshUser();
       track('sign_up', { path: '/cadastro' });
@@ -128,9 +130,13 @@ export function RegisterPage() {
   }
 
   async function enterWithGoogle(credential: string) {
+    if (!termsAccepted) {
+      setError('Aceite os termos de uso e a política de privacidade antes de continuar.');
+      return;
+    }
     setError('');
     try {
-      await apiSend<DataResponse<SessionUser>>('/api/auth/google', 'POST', { credential });
+      await apiSend<DataResponse<SessionUser>>('/api/auth/google', 'POST', { credential, acceptedTerms: true });
       await refreshUser();
       track('sign_up', { path: '/cadastro' });
       navigate(destination);
@@ -140,34 +146,36 @@ export function RegisterPage() {
   }
 
   return (
-    <AuthShell title="Criar conta" subtitle="Crie seu cantinho para salvar favoritos e acompanhar cada pedido.">
-      <GoogleAuthButton onCredential={(credential) => void enterWithGoogle(credential)} onError={setError} />
+    <AuthShell title="Crie sua conta" subtitle="Um espaço só seu para acompanhar pedidos, guardar favoritos e voltar aos produtos que ama.">
       {error ? <p role="alert" className="mt-3 text-sm text-magenta-700">{error}</p> : null}
-      <p className="my-4 text-center text-xs tracking-wide text-ink-500 uppercase">ou</p>
       <form className="space-y-4" onSubmit={form.handleSubmit(submit)} noValidate>
         <Field label="E-mail" error={form.formState.errors.email?.message}>
-          <input type="email" autoComplete="email" className="field" {...form.register('email')} />
+          <input type="email" autoComplete="email" placeholder="voce@exemplo.com" className="field" {...form.register('email')} />
         </Field>
         <Field label="Confirmar e-mail" error={form.formState.errors.emailConfirm?.message}>
-          <input type="email" autoComplete="email" className="field" {...form.register('emailConfirm')} />
+          <input type="email" autoComplete="email" placeholder="Digite seu e-mail novamente" className="field" {...form.register('emailConfirm')} />
         </Field>
-        {emailReady ? (
-          <>
-            <Field label="Nome" error={form.formState.errors.firstName?.message}>
-              <input autoComplete="given-name" className="field" {...form.register('firstName')} />
-            </Field>
-            <Field label="Sobrenome" error={form.formState.errors.lastName?.message}>
-              <input autoComplete="family-name" className="field" {...form.register('lastName')} />
-            </Field>
-            <Field label="Senha" error={form.formState.errors.password?.message}>
-              <input type="password" autoComplete="new-password" className="field" {...form.register('password')} />
-            </Field>
-            <button type="submit" className="btn-cart" disabled={form.formState.isSubmitting}>
-              Cadastrar
-            </button>
-          </>
-        ) : null}
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Nome" error={form.formState.errors.firstName?.message}><input autoComplete="given-name" placeholder="Seu nome" className="field" {...form.register('firstName')} /></Field>
+          <Field label="Sobrenome" error={form.formState.errors.lastName?.message}><input autoComplete="family-name" placeholder="Seu sobrenome" className="field" {...form.register('lastName')} /></Field>
+        </div>
+        <Field label="Senha" error={form.formState.errors.password?.message}>
+          <div className="relative"><input type={showPassword ? 'text' : 'password'} autoComplete="new-password" placeholder="Crie uma senha segura" className="field pr-12" {...form.register('password')} /><button type="button" className="password-toggle" aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'} aria-pressed={showPassword} onClick={() => setShowPassword((value) => !value)}>{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}</button></div>
+          <span className="mt-1.5 block text-[11px] text-ink-500">Use pelo menos 8 caracteres, com uma letra e um número.</span>
+        </Field>
+        <label className="auth-terms flex items-start gap-3 rounded-2xl p-3.5 text-xs leading-5 text-ink-700">
+          <input type="checkbox" className="mt-1 shrink-0" {...form.register('acceptedTerms')} />
+          <span>Li e aceito os <Link to="/pagina/termos" target="_blank" rel="noreferrer" className="font-semibold text-magenta-700 underline underline-offset-2">Termos de Uso</Link> e a <Link to="/pagina/privacidade" target="_blank" rel="noreferrer" className="font-semibold text-magenta-700 underline underline-offset-2">Política de Privacidade</Link>.</span>
+        </label>
+        {form.formState.errors.acceptedTerms ? <p role="alert" className="-mt-3 text-xs text-magenta-700">{form.formState.errors.acceptedTerms.message}</p> : null}
+        <button type="submit" className="btn-cart" disabled={form.formState.isSubmitting}>
+          {form.formState.isSubmitting ? 'Criando sua conta…' : 'Criar minha conta'}
+        </button>
       </form>
+      <div className="auth-divider my-5"><span>ou continue com</span></div>
+      <GoogleAuthButton onCredential={(credential) => void enterWithGoogle(credential)} onError={setError} />
+      <p className="mt-5 text-center text-xs leading-5 text-ink-500"><ShieldCheck size={15} className="mr-1 inline text-emerald-700" />Seus dados são tratados com cuidado e segurança.</p>
+      <p className="mt-4 text-sm">Já tem uma conta? <Link to={params.get('next') ? `/login?next=${encodeURIComponent(destination)}` : '/login'} className="font-semibold text-magenta-700 underline underline-offset-4">Entrar</Link></p>
     </AuthShell>
   );
 }
@@ -306,13 +314,13 @@ function OrdersPreview({ orders }: { orders: ReturnType<typeof useMyOrders> }) {
 function AuthShell({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
   return (
     <main className="store-wrap py-8 sm:py-12">
-      <div className="auth-layout mx-auto grid max-w-4xl overflow-hidden rounded-[2rem] border border-blush-200 bg-white lg:grid-cols-[.85fr_1fr]">
-        <div className="auth-story relative hidden flex-col justify-between overflow-hidden bg-magenta-900 p-10 text-white lg:flex">
+      <div className="auth-layout mx-auto grid max-w-5xl overflow-hidden rounded-[2rem] border border-blush-200 bg-white lg:grid-cols-[.82fr_1fr]">
+        <div className="auth-story relative flex min-h-36 flex-col justify-between overflow-hidden bg-magenta-900 p-6 text-white sm:min-h-44 sm:p-8 lg:min-h-[620px] lg:p-10">
           <Sparkles size={25} className="text-gold-300" strokeWidth={1.3} />
-          <div className="relative z-10 py-12"><p className="text-[10px] tracking-[.18em] text-gold-300 uppercase">Beleza que acompanha você</p><h2 className="mt-5 font-script text-5xl leading-tight">Seu cuidado.<br /><em>Seu momento.</em></h2><p className="mt-5 max-w-xs text-sm leading-7 text-white/75">Entre e deixe seus próximos favoritos mais perto.</p></div>
-          <p className="relative z-10 text-xs text-white/60">Makes, cosméticos e acessórios · Yo Beauty</p>
+          <div className="relative z-10 py-2 lg:py-12"><p className="text-[10px] tracking-[.18em] text-gold-300 uppercase">Beleza que acompanha você</p><h2 className="mt-2 font-script text-3xl leading-tight sm:mt-4 sm:text-4xl lg:mt-5 lg:text-5xl">Seu cuidado.<br /><em>Seu momento.</em></h2><p className="mt-3 hidden max-w-xs text-sm leading-7 text-white/75 lg:block">Um espaço especial para acompanhar cada pedido e guardar tudo o que combina com você.</p></div>
+          <p className="relative z-10 hidden text-xs text-white/60 lg:block">Makes, cosméticos e acessórios · Yo Beauty</p>
         </div>
-        <div className="p-6 sm:p-10 lg:p-12"><p className="workspace-eyebrow mb-3">Bem-vinda à Yo Beauty</p><h1 className="type-title !text-4xl">{title}</h1><p className="mt-3 mb-7 text-sm leading-6 text-ink-500">{subtitle}</p>{children}</div>
+        <div className="auth-form-panel p-6 sm:p-10 lg:p-12"><p className="workspace-eyebrow mb-3">Bem-vinda à Yo Beauty</p><h1 className="type-title !text-4xl">{title}</h1><p className="mt-3 mb-7 text-sm leading-6 text-ink-500">{subtitle}</p>{children}</div>
       </div>
     </main>
   );

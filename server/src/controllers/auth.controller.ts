@@ -26,7 +26,7 @@ export const googleConfig = asyncHandler(async (_req: Request, res: Response) =>
 
 export const googleLogin = asyncHandler(async (req: Request, res: Response) => {
   const body = googleLoginSchema.parse(req.body);
-  const result = await authService.loginWithGoogle(body.credential);
+  const result = await authService.loginWithGoogle(body.credential, body.acceptedTerms === true);
   res.cookie(SESSION_COOKIE, result.token, sessionCookieOptions());
   res.json({ data: result.user });
 });

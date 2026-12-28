@@ -57,7 +57,7 @@ export const authService = {
     return openSession(user);
   },
 
-  async loginWithGoogle(credential: string) {
+  async loginWithGoogle(credential: string, acceptedTerms = false) {
     if (!env.GOOGLE_CLIENT_ID) {
       throw new AppError(503, 'O login com Google ainda não está configurado.', 'GOOGLE_NOT_CONFIGURED');
     }
@@ -87,6 +87,10 @@ export const authService = {
         'Este e-mail já possui cadastro. Entre com e-mail e senha.',
         'EMAIL_IN_USE',
       );
+    }
+
+    if (!acceptedTerms) {
+      throw new AppError(422, 'Aceite os termos de uso e a política de privacidade para criar sua conta.', 'TERMS_REQUIRED');
     }
 
     const name = (payload.name?.trim() || email.split('@')[0] || 'Cliente').slice(0, 80);

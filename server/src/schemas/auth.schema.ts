@@ -19,6 +19,7 @@ export const registerSchema = z
       .max(72, 'A senha deve ter no máximo 72 caracteres.')
       .regex(passwordRules.letter, 'A senha deve conter ao menos uma letra.')
       .regex(passwordRules.number, 'A senha deve conter ao menos um número.'),
+    acceptedTerms: z.boolean().refine((value) => value, 'Aceite os termos de uso e a política de privacidade.'),
   })
   .transform((value) => ({
     name: `${value.firstName} ${value.lastName}`,
@@ -33,6 +34,7 @@ export const loginSchema = z.object({
 
 export const googleLoginSchema = z.object({
   credential: z.string().trim().min(20).max(8000),
+  acceptedTerms: z.boolean().optional(),
 });
 
 export const adminAccountSchema = z.object({

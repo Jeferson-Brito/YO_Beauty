@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowUpRight, BarChart3, ChevronRight, ClipboardList, ImageIcon, LayoutGrid, LogOut, Menu, Package, Settings, Store, Tags, X } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, BarChart3, ChevronRight, ClipboardList, Eye, EyeOff, ImageIcon, LayoutGrid, LogOut, Menu, Package, Settings, Store, Tags, X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AutoPrintOrders } from '../../components/admin/AutoPrintOrders';
@@ -108,8 +108,8 @@ export function AdminLayout() {
     <div className="admin-shell min-h-screen text-ink-900">
       <a href="#admin-content" className="admin-skip-link">Ir para o conteúdo</a>
       {menuOpen ? <button type="button" className="fixed inset-0 z-30 bg-ink-900/40 backdrop-blur-sm lg:hidden" aria-label="Fechar menu de navegação" onClick={() => setMenuOpen(false)} /> : null}
-      <div className="lg:grid lg:min-h-screen lg:grid-cols-[256px_minmax(0,1fr)]">
-        <aside ref={menuRef} id="admin-navigation" role={menuOpen ? 'dialog' : undefined} aria-modal={menuOpen || undefined} aria-label="Menu administrativo" className={`admin-sidebar fixed inset-y-0 left-0 z-40 flex w-[256px] flex-col transition-transform lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 lg:visible ${menuOpen ? 'visible translate-x-0' : 'invisible -translate-x-full'}`}>
+      <div className="lg:grid lg:min-h-screen lg:grid-cols-[272px_minmax(0,1fr)]">
+        <aside ref={menuRef} id="admin-navigation" role={menuOpen ? 'dialog' : undefined} aria-modal={menuOpen || undefined} aria-label="Menu administrativo" className={`admin-sidebar fixed inset-y-0 left-0 z-40 flex w-[272px] flex-col transition-transform lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 lg:visible ${menuOpen ? 'visible translate-x-0' : 'invisible -translate-x-full'}`}>
           <div className="flex items-start justify-between gap-3 px-6 pt-6 pb-5">
             <NavLink to="/admin" end onClick={() => setMenuOpen(false)} className="block">
               <img src="/brand/logo-horizontal-branco.png" alt="Yo Beauty" className="h-auto w-[156px]" />
@@ -152,6 +152,7 @@ export function AdminLoginPage() {
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
 
@@ -189,7 +190,7 @@ export function AdminLoginPage() {
         </label>
         <label className="mt-4 block text-sm">
           Senha
-          <input className="field mt-2" autoComplete="current-password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} required />
+          <div className="relative mt-2"><input className="field pr-12" autoComplete="current-password" type={showPassword ? 'text' : 'password'} value={password} onChange={(event) => setPassword(event.target.value)} required /><button type="button" className="password-toggle" aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'} aria-pressed={showPassword} onClick={() => setShowPassword((value) => !value)}>{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}</button></div>
         </label>
         {error ? <p className="mt-3 text-sm text-magenta-700">{error}</p> : null}
         {user ? (

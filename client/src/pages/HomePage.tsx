@@ -108,6 +108,7 @@ function Hero({ banner }: { banner?: StoreBanner }) {
       <div className="hero-scene relative min-h-[320px] overflow-hidden rounded-2xl bg-magenta-900 text-white sm:min-h-[360px] lg:min-h-[400px]">
         <img fetchPriority="high" src={background} alt="" className="absolute inset-0 h-full w-full object-cover object-[62%_center] sm:object-right" />
         <div className="hero-shade absolute inset-0" />
+        <div className="hero-motion absolute inset-0" aria-hidden="true"><span className="hero-glint hero-glint-one" /><span className="hero-glint hero-glint-two" /><span className="hero-glint hero-glint-three" /></div>
         <div className="hero-copy relative z-10 flex min-h-[320px] max-w-xl flex-col justify-center px-5 py-7 sm:min-h-[360px] sm:px-12 lg:min-h-[400px] lg:px-16">
           <p className="max-w-[16rem] text-balance text-[11px] leading-5 tracking-[0.12em] text-gold-300 uppercase sm:text-xs">
             {banner?.eyebrow || 'Beleza, autocuidado e confiança em um só lugar'}

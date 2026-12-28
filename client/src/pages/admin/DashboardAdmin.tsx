@@ -142,7 +142,7 @@ function Report({ data }: { data: Dashboard }) {
         <Card title="Dia de referência" metric={data.cards.day} icon={ShoppingBag} />
         <Card title="Semana de referência" metric={data.cards.week} icon={CalendarDays} />
         <Card title="Mês de referência" metric={data.cards.month} icon={BarChart3} />
-        <Card title="Faturamento total" metric={data.cards.total} icon={Users} />
+        <Card title="Acumulado da loja" metric={data.cards.total} icon={Users} />
       </div>
       <Panel title="Faturamento no período">
         <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-3xl font-semibold tracking-tight text-ink-900">{formatBRL(data.summary.revenueCents)}</p><p className="mt-2 text-xs text-ink-500">Referência {data.period.referenceDate} · {changeLabel(data.summary.revenueChange)}</p></div><span className="order-status">Vendas não canceladas</span></div>
