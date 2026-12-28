@@ -1,6 +1,8 @@
 @import "tailwindcss";
 
 @import "@fontsource-variable/dm-sans";
+@import "@fontsource-variable/cormorant-garamond";
+@import "@fontsource-variable/cormorant-garamond/wght-italic.css";
 
 @theme {
   --color-magenta-400: #ee4b92;
@@ -21,7 +23,7 @@
   --color-ink-900: #2b1820;
   --color-price: #c2185b;
   --font-display: "DM Sans Variable", "Segoe UI", sans-serif;
-  --font-script: "DM Sans Variable", "Segoe UI", sans-serif;
+  --font-script: "Cormorant Garamond Variable", Georgia, serif;
   --font-sans: "DM Sans Variable", "Segoe UI", sans-serif;
 }
 
@@ -459,41 +461,41 @@
 
 /* Selo de carregamento vetorial baseado na arte circular da marca. */
 .brand-loader-screen { position: relative; isolation: isolate; background: radial-gradient(ellipse at 50% 47%, #fffaf0 0%, #fff6f8 38%, #fdeef3 74%); }
-.brand-loader-screen::before { content: ""; position: absolute; z-index: -1; width: min(100vw, 850px); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, #f3dfba35, #f5dfe800 68%); animation: loader-ambient 3.6s ease-in-out infinite alternate; }
-.brand-loader { position: relative; display: grid; place-items: center; width: min(92vw, 520px); animation: loader-arrive .9s cubic-bezier(.2,.8,.2,1) both; }
-.brand-loader-mark { display: block; width: min(88vw, 500px); overflow: visible; animation: loader-finish-glow .95s 3.95s ease-in-out both; }
+.brand-loader-screen::before { content: ""; position: absolute; z-index: -1; width: min(100vw, 850px); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, #f3dfba35, #f5dfe800 68%); animation: loader-ambient 2.5s ease-in-out infinite alternate; }
+.brand-loader { position: relative; display: grid; place-items: center; width: min(92vw, 520px); animation: loader-arrive .65s cubic-bezier(.2,.8,.2,1) both; }
+.brand-loader-mark { display: block; width: min(88vw, 500px); overflow: visible; animation: loader-finish-glow .6s 2.4s ease-in-out both; }
 .brand-loader-ring-shadow, .brand-loader-ring, .brand-loader-ring-inner, .brand-loader-rule,
 .brand-loader-crown, .brand-loader-crown-base, .brand-loader-swash-shadow, .brand-loader-swash, .brand-loader-heart {
   fill: none; stroke: url(#brand-gold); stroke-linecap: round; stroke-linejoin: round;
   stroke-dasharray: 1; stroke-dashoffset: 1;
-  animation: loader-draw 4.1s cubic-bezier(.42,0,.25,1) forwards;
+  animation: loader-draw 2.55s cubic-bezier(.42,0,.25,1) forwards;
 }
-.brand-loader-ring-shadow { stroke-width: 8; opacity: .2; animation-delay: .05s; }
-.brand-loader-ring { stroke-width: 5; animation-delay: .05s; }
-.brand-loader-ring-inner { stroke-width: 1.7; opacity: .8; animation-delay: .12s; }
-.brand-loader-ring-glint { fill: none; stroke: #fff4c8; stroke-width: 8; stroke-linecap: round; stroke-dasharray: .07 .93; stroke-dashoffset: 1; opacity: 0; animation: loader-glint 2.6s 1.9s ease-in-out infinite; filter: drop-shadow(0 0 7px #d6ab5b); }
+.brand-loader-ring-shadow { stroke-width: 8; opacity: .2; animation-delay: .04s; }
+.brand-loader-ring { stroke-width: 5; animation-delay: .04s; }
+.brand-loader-ring-inner { stroke-width: 1.7; opacity: .8; animation-delay: .08s; }
+.brand-loader-ring-glint { fill: none; stroke: #fff4c8; stroke-width: 8; stroke-linecap: round; stroke-dasharray: .07 .93; stroke-dashoffset: 1; opacity: 0; animation: loader-glint 1.7s 1.1s ease-in-out 1 forwards; filter: drop-shadow(0 0 7px #d6ab5b); }
 .brand-loader-crown-shadow { fill: #85591f; opacity: .16; }
-.brand-loader-crown { fill: url(#brand-gold-light); stroke: url(#brand-gold); stroke-width: 5; stroke-dasharray: 1; stroke-dashoffset: 1; animation: loader-draw 1.9s .55s ease forwards; }
-.brand-loader-crown-base { stroke-width: 5; stroke-dasharray: 1; stroke-dashoffset: 1; animation: loader-draw .7s 2.15s ease forwards; }
-.brand-loader-crown-jewel { fill: url(#brand-gold-light); stroke: #a9762e; stroke-width: 3; opacity: 0; animation: loader-jewel .6s 2.05s cubic-bezier(.2,.8,.2,1) forwards; transform-box: fill-box; transform-origin: center; }
+.brand-loader-crown { fill: url(#brand-gold-light); stroke: url(#brand-gold); stroke-width: 5; stroke-dasharray: 1; stroke-dashoffset: 1; animation: loader-draw 1.25s .35s ease forwards; }
+.brand-loader-crown-base { stroke-width: 5; stroke-dasharray: 1; stroke-dashoffset: 1; animation: loader-draw .5s 1.55s ease forwards; }
+.brand-loader-crown-jewel { fill: url(#brand-gold-light); stroke: #a9762e; stroke-width: 3; opacity: 0; animation: loader-jewel .42s 1.35s cubic-bezier(.2,.8,.2,1) forwards; transform-box: fill-box; transform-origin: center; }
 .brand-loader-y, .brand-loader-o, .brand-loader-beauty, .brand-loader-tagline {
-  fill: url(#brand-gold); font-family: "DM Sans Variable", "Segoe UI", sans-serif;
+  fill: url(#brand-gold); font-family: "Cormorant Garamond Variable", Georgia, serif;
   opacity: 0; animation: loader-letter .6s ease-out forwards;
 }
-.brand-loader-y { font-size: 280px; font-weight: 600; letter-spacing: -18px; animation-delay: 1.2s; }
-.brand-loader-o { font-size: 280px; font-weight: 600; letter-spacing: -18px; animation-delay: 1.5s; }
-.brand-loader-swash-shadow { stroke: #6b451b; stroke-width: 9; opacity: .17; stroke-dasharray: 1; stroke-dashoffset: 1; animation: loader-draw 1.8s 1.7s ease forwards; }
-.brand-loader-swash { stroke-width: 5; stroke-dasharray: 1; stroke-dashoffset: 1; animation: loader-draw 1.8s 1.7s ease forwards; }
-.brand-loader-beauty { font-size: 155px; font-weight: 500; animation-delay: 2.35s; }
-.brand-loader-rule { stroke-width: 5; stroke-dasharray: 1; stroke-dashoffset: 1; animation: loader-draw .9s 3s ease forwards; }
-.brand-loader-heart { stroke-width: 6; stroke-dasharray: 1; stroke-dashoffset: 1; animation: loader-draw .75s 3.2s ease forwards; }
-.brand-loader-tagline { font-family: "DM Sans Variable", sans-serif; font-size: 25px; letter-spacing: 1.2px; animation-delay: 3.85s; }
- .brand-loader-sparkle, .brand-loader-dust { fill: url(#brand-gold-light); opacity: 0; transform-box: fill-box; transform-origin: center; animation: loader-twinkle 1.7s ease-in-out 2; }
-.sparkle-one { animation-delay: .7s; }
-.sparkle-two { animation-delay: 1.35s; }
-.sparkle-three { animation-delay: 2s; }
-.dust-one { animation-delay: 1.1s; }
-.dust-two { animation-delay: 1.75s; }
+.brand-loader-y { font-size: 280px; font-weight: 600; letter-spacing: -18px; animation-delay: .75s; }
+.brand-loader-o { font-size: 280px; font-weight: 600; letter-spacing: -18px; animation-delay: .95s; }
+.brand-loader-swash-shadow { stroke: #6b451b; stroke-width: 9; opacity: .17; stroke-dasharray: 1; stroke-dashoffset: 1; animation: loader-draw 1.2s 1.1s ease forwards; }
+.brand-loader-swash { stroke-width: 5; stroke-dasharray: 1; stroke-dashoffset: 1; animation: loader-draw 1.2s 1.1s ease forwards; }
+.brand-loader-beauty { font-size: 155px; font-weight: 500; animation-delay: 1.65s; }
+.brand-loader-rule { stroke-width: 5; stroke-dasharray: 1; stroke-dashoffset: 1; animation: loader-draw .5s 2.05s ease forwards; }
+.brand-loader-heart { stroke-width: 6; stroke-dasharray: 1; stroke-dashoffset: 1; animation: loader-draw .4s 2.35s ease forwards; }
+.brand-loader-tagline { font-family: "DM Sans Variable", sans-serif; font-size: 25px; letter-spacing: 1.2px; animation-delay: 2.58s; animation-duration: .35s; }
+.brand-loader-sparkle, .brand-loader-dust { fill: url(#brand-gold-light); opacity: 0; transform-box: fill-box; transform-origin: center; animation: loader-twinkle 1.15s ease-in-out 1; }
+.sparkle-one { animation-delay: .35s; }
+.sparkle-two { animation-delay: .7s; }
+.sparkle-three { animation-delay: 1s; }
+.dust-one { animation-delay: .55s; }
+.dust-two { animation-delay: .85s; }
 @keyframes loader-draw { to { stroke-dashoffset: 0; } }
 @keyframes loader-arrive { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: scale(1); } }
 @keyframes loader-ambient { from { transform: scale(.86); opacity: .55; } to { transform: scale(1.08); opacity: 1; } }

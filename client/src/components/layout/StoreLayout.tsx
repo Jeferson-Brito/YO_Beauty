@@ -16,7 +16,7 @@ export function StoreLayout() {
   const location = useLocation();
   const [loaderElapsed, setLoaderElapsed] = useState(false);
   useEffect(() => {
-    const timer = window.setTimeout(() => setLoaderElapsed(true), 5000);
+    const timer = window.setTimeout(() => setLoaderElapsed(true), 3000);
     return () => window.clearTimeout(timer);
   }, []);
   const contentRef = useRef<HTMLDivElement>(null);
