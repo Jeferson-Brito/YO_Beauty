@@ -188,7 +188,10 @@ export function AccountPage() {
   const [leaving, setLeaving] = useState(false);
   if (authLoading) return <main className="store-wrap py-16 text-ink-500" role="status">Carregando sua conta...</main>;
   if (!user) return <LoginPage />;
-  const initial = user.name.trim().charAt(0).toUpperCase() || 'Y';
+  const displayName = user.name.trim().toLowerCase() === user.email.trim().toLowerCase() ? '' : user.name.trim();
+  const greetingName = displayName.split(/\s+/)[0];
+  const profileName = displayName || 'Sua conta Yo Beauty';
+  const initial = greetingName?.charAt(0).toUpperCase() || 'Y';
   const list = orders.data?.data;
   const confirmed = list?.filter(order => order.orderStatus !== 'CANCELLED').length;
 
@@ -197,7 +200,7 @@ export function AccountPage() {
       <div className="account-welcome">
         <div>
           <p className="workspace-eyebrow"><Sparkles size={14} aria-hidden /> Seu cantinho na Yo Beauty</p>
-          <h1 className="type-title mt-3">Olá, {user.name.split(' ')[0]}<span className="text-gold-700">.</span></h1>
+          <h1 className="type-title mt-3">{greetingName ? `Olá, ${greetingName}` : 'Que bom ter você aqui'}<span className="text-gold-700">.</span></h1>
           <p className="mt-3 max-w-lg text-sm leading-6 text-ink-500">Seus pedidos, seus favoritos e tudo o que faz parte da sua rotina de beleza.</p>
         </div>
         <Link to="/produtos" className="account-shop-link">Explorar a loja <ArrowRight size={17} /></Link>
@@ -206,7 +209,7 @@ export function AccountPage() {
         <aside className="account-profile lg:sticky lg:top-[var(--store-header-offset,196px)]">
           <div className="account-profile-top">
             <span className="account-avatar" aria-hidden>{initial}</span>
-            <h2 className="mt-4 text-base font-semibold break-words">{user.name}</h2>
+            <h2 className="mt-4 text-base font-semibold break-words">{profileName}</h2>
             <p className="mt-1 break-all text-xs leading-5 text-ink-500">{user.email}</p>
           </div>
           <nav aria-label="Minha conta" className="account-navigation">

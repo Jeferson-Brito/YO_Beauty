@@ -1,8 +1,6 @@
 @import "tailwindcss";
 
 @import "@fontsource-variable/dm-sans";
-@import "@fontsource-variable/cormorant-garamond";
-@import "@fontsource-variable/cormorant-garamond/wght-italic.css";
 
 @theme {
   --color-magenta-400: #ee4b92;
@@ -23,7 +21,7 @@
   --color-ink-900: #2b1820;
   --color-price: #c2185b;
   --font-display: "DM Sans Variable", "Segoe UI", sans-serif;
-  --font-script: "Cormorant Garamond Variable", Georgia, serif;
+  --font-script: "DM Sans Variable", "Segoe UI", sans-serif;
   --font-sans: "DM Sans Variable", "Segoe UI", sans-serif;
 }
 
@@ -426,6 +424,10 @@
 .store-header.is-compact .header-logo { width: 112px; height: 36px; }
 .store-header .header-categories { max-height: 54px; overflow: hidden; opacity: 1; transform: translateY(0); transition: max-height .32s ease, opacity .2s ease, transform .32s ease, padding .32s ease; }
 .store-header:not(.is-compact) .header-categories { overflow: visible; }
+.category-dropdown { opacity: 0; translate: 0 4px; transition: opacity .18s ease, translate .18s ease, visibility .18s; }
+.category-menu:hover .nav-link span, .category-menu.is-open .nav-link span { text-decoration: underline; text-underline-offset: 6px; }
+.category-menu.is-open .category-dropdown { visibility: visible; pointer-events: auto; opacity: 1; translate: 0 0; }
+.category-menu.is-open > button svg { transform: rotate(180deg); }
 .store-header.is-compact .header-categories { max-height: 0; padding-block: 0; opacity: 0; transform: translateY(-7px); pointer-events: none; }
 .store-header .header-search { max-height: 52px; opacity: 1; transform: translateY(0); transition: max-height .28s ease, opacity .2s ease, transform .28s ease, padding .28s ease; }
 .store-header.is-compact .header-search { display: block; max-height: 0; padding: 0; opacity: 0; transform: translateY(-5px); overflow: hidden; pointer-events: none; }
@@ -475,7 +477,7 @@
 .brand-loader-crown-base { stroke-width: 5; stroke-dasharray: 1; stroke-dashoffset: 1; animation: loader-draw .7s 2.15s ease forwards; }
 .brand-loader-crown-jewel { fill: url(#brand-gold-light); stroke: #a9762e; stroke-width: 3; opacity: 0; animation: loader-jewel .6s 2.05s cubic-bezier(.2,.8,.2,1) forwards; transform-box: fill-box; transform-origin: center; }
 .brand-loader-y, .brand-loader-o, .brand-loader-beauty, .brand-loader-tagline {
-  fill: url(#brand-gold); font-family: "Cormorant Garamond Variable", Georgia, serif;
+  fill: url(#brand-gold); font-family: "DM Sans Variable", "Segoe UI", sans-serif;
   opacity: 0; animation: loader-letter .6s ease-out forwards;
 }
 .brand-loader-y { font-size: 280px; font-weight: 600; letter-spacing: -18px; animation-delay: 1.2s; }

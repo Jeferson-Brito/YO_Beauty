@@ -84,6 +84,7 @@ function SiteHeader({ categories }: { categories: { name: string; slug: string }
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [searchExpanded, setSearchExpanded] = useState(false);
+  const [categoryMenuOpen, setCategoryMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDialogElement>(null);
   const headerRef = useRef<HTMLElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
@@ -148,6 +149,7 @@ function SiteHeader({ categories }: { categories: { name: string; slug: string }
     setSuggestOpen(false);
     setOpen(false);
     setSearchExpanded(false);
+    setCategoryMenuOpen(false);
   }, [location.pathname, location.search]);
 
   useEffect(() => {
@@ -278,18 +280,26 @@ function SiteHeader({ categories }: { categories: { name: string; slug: string }
         </NavLink>
         <NavLink to="/pedidos" className="nav-link inline-flex h-5 items-center">Meus pedidos</NavLink>
         <NavLink to="/produtos" className="nav-link inline-flex h-5 items-center">Todos os produtos</NavLink>
-        <div className="group relative flex">
-          <button type="button" className="nav-link inline-flex h-5 items-center gap-1 leading-none group-hover:text-magenta-600" aria-haspopup="true" aria-current={onCategoryPage ? 'page' : undefined}>
-            <span className="underline-offset-[6px] group-hover:underline">Categorias</span>
-            <ChevronDown size={14} strokeWidth={2.25} aria-hidden className="transition-transform duration-200 group-hover:rotate-180" />
+        <div
+          className={`category-menu relative flex ${categoryMenuOpen ? 'is-open' : ''}`}
+          onMouseEnter={() => setCategoryMenuOpen(true)}
+          onMouseLeave={() => setCategoryMenuOpen(false)}
+          onFocus={() => setCategoryMenuOpen(true)}
+          onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setCategoryMenuOpen(false); }}
+          onKeyDown={(event) => { if (event.key === 'Escape') { setCategoryMenuOpen(false); (event.currentTarget.querySelector('button') as HTMLButtonElement | null)?.focus(); } }}
+        >
+          <button type="button" className="nav-link inline-flex h-5 items-center gap-1 leading-none" aria-haspopup="true" aria-expanded={categoryMenuOpen} aria-current={onCategoryPage ? 'page' : undefined} onClick={() => setCategoryMenuOpen((value) => !value)}>
+            <span className="underline-offset-[6px]">Categorias</span>
+            <ChevronDown size={14} strokeWidth={2.25} aria-hidden className="transition-transform duration-200" />
           </button>
-          <div className="pointer-events-none invisible absolute top-full left-1/2 z-40 w-56 -translate-x-1/2 pt-3 group-hover:pointer-events-auto group-hover:visible group-focus-within:pointer-events-auto group-focus-within:visible">
+          <div className="category-dropdown pointer-events-none invisible absolute top-full left-1/2 z-40 w-56 -translate-x-1/2 pt-3">
             <ul className="overflow-hidden rounded-2xl bg-white py-1 shadow-lg ring-1 ring-blush-100">
               {categoryLinks.map((category) => (
                 <li key={category.slug}>
                   <Link
                     to={`/categoria/${category.slug}`}
                     className="block px-4 py-2.5 text-sm tracking-wide text-ink-900 transition hover:bg-blush-50 hover:text-magenta-600"
+                    onClick={() => setCategoryMenuOpen(false)}
                   >
                     {category.name}
                   </Link>
