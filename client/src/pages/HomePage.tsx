@@ -58,10 +58,6 @@ export function HomePage() {
           </div>
         </section>
       ) : null}
-      <section data-reveal className="store-wrap grid gap-5 py-8 lg:grid-cols-2">
-        {leftPromo ? <PromoBanner banner={leftPromo} align="left" slug="kits" /> : null}
-        {rightPromo ? <PromoBanner banner={rightPromo} align="right" slug="lancamentos" /> : null}
-      </section>
       {blocks.map((section) => (
         <section data-reveal key={section.id} className="store-wrap py-8">
           <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-end sm:gap-4">
@@ -97,6 +93,12 @@ export function HomePage() {
           <Link to="/produtos" className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-magenta-700">Encontre seu próximo favorito <ArrowRight size={16} /></Link>
         </div>
       </section>
+      {leftPromo || rightPromo ? (
+        <section data-reveal className={`store-wrap grid gap-5 pb-10 ${leftPromo && rightPromo ? 'lg:grid-cols-2' : 'grid-cols-1'}`}>
+          {leftPromo ? <PromoBanner banner={leftPromo} align="left" slug="kits" /> : null}
+          {rightPromo ? <PromoBanner banner={rightPromo} align="right" slug="lancamentos" /> : null}
+        </section>
+      ) : null}
     </main>
   );
 }
