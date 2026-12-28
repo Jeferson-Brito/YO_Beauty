@@ -62,7 +62,7 @@ export function ProductListing({
           <select
             value={sort}
             onChange={(event) => onSort(event.target.value as ProductSort)}
-            className="mt-1 block rounded-full border border-blush-200 bg-white px-3 py-2 text-xs font-medium tracking-normal text-ink-700 normal-case outline-none transition hover:border-magenta-400"
+            className="mt-1 block rounded-full border border-blush-200 bg-white px-4 py-2.5 text-sm font-medium tracking-normal text-ink-700 normal-case transition hover:border-magenta-400"
           >
             {productSorts.map((item) => (
               <option key={item.id} value={item.id}>{item.label}</option>
@@ -70,7 +70,12 @@ export function ProductListing({
           </select>
         </label>
       </div>
-      <div className="mt-5 flex gap-2 overflow-x-auto pb-1">
+      {activeCategory && (
+        <button type="button" className="mt-4 inline-flex min-h-10 items-center rounded-full border border-blush-200 px-4 text-sm font-semibold text-magenta-700 hover:bg-blush-50" onClick={() => onCategory('')}>
+          Limpar categoria ×
+        </button>
+      )}
+      <div className="mt-5 flex gap-2 overflow-x-auto pb-1" aria-label="Filtrar por categoria">
         <button type="button" className={chipClass(activeCategory === '')} onClick={() => onCategory('')}>
           Todas
         </button>
@@ -93,5 +98,5 @@ export function ProductListing({
 }
 
 function chipClass(active: boolean) {
-  return `shrink-0 rounded-full border px-3 py-1.5 text-[11px] font-semibold tracking-wide uppercase transition ${active ? 'border-magenta-500 bg-magenta-500 text-white' : 'border-blush-200 bg-white text-ink-700 hover:border-magenta-400 hover:text-magenta-600'}`;
+  return `shrink-0 rounded-full border px-4 py-2.5 text-sm font-semibold transition ${active ? 'border-magenta-500 bg-magenta-700 text-white' : 'border-blush-200 bg-white text-ink-700 hover:border-magenta-400 hover:text-magenta-600'}`;
 }

@@ -30,7 +30,35 @@ describe('carrinho e venda confirmada', () => {
     });
   });
 
-  it('cota o preço no servidor e só grava pedido autenticado com estoque', async () => {
+  it('isola o histórico e o cancelamento por navegador sem criar uma conta', async () => {
+    const first = request.agent(app);
+    const second = request.agent(app);
+    const gloss = await prisma.product.findUniqueOrThrow({ where: { slug: 'gloss-labial-brilho-intenso' } });
+    const body = { items: [{ productId: gloss.id, quantity: 1 }], phone: '81999990000', paymentMethod: 'pix', address };
+    const ids: string[] = [];
+    try {
+      for (const browser of [first, first, second]) {
+        const result = await browser.post('/api/orders').send(body).expect(201);
+        expect(result.body.data.guestHash).toBeUndefined();
+        ids.push(result.body.data.id);
+      }
+      const path = '/api/orders/' + ids[0];
+      await first.get(path).expect(200);
+      await second.get(path).expect(404);
+      await second.post(path + '/cancel').expect(404);
+      await request(app).get(path).expect(401);
+      expect((await request(app).get('/api/orders')).body.data).toEqual([]);
+      const mine = await first.get('/api/orders').expect(200);
+      expect(mine.body.data.map((order: { id: string }) => order.id).sort()).toEqual(ids.slice(0, 2).sort());
+      await first.post(path + '/cancel').expect(200);
+      await first.post(path + '/cancel').expect(409);
+    } finally {
+      await prisma.order.deleteMany({ where: { id: { in: ids } } });
+      await prisma.product.update({ where: { id: gloss.id }, data: { stockQuantity: gloss.stockQuantity } });
+    }
+  });
+
+  it('cota o preço no servidor e verifica o estoque antes de confirmar', async () => {
     const gloss = await prisma.product.findUniqueOrThrow({ where: { slug: 'gloss-labial-brilho-intenso' } });
     const lotion = await prisma.product.findUniqueOrThrow({ where: { slug: 'locao-corporal-hidratante' } });
 
@@ -48,13 +76,7 @@ describe('carrinho e venda confirmada', () => {
     expect(free.body.data.subtotalCents).toBe(20930);
     expect(free.body.data.freeShipping).toBe(true);
 
-    const anonymous = await request(app).post('/api/orders').send({
-      items: [{ productId: gloss.id, quantity: 1 }],
-      phone: '81999990000',
-      paymentMethod: 'pix',
-      address,
-    });
-    expect(anonymous.status).toBe(401);
+
 
     const registered = await buyer.post('/api/auth/register').send({
       firstName: 'Cliente',

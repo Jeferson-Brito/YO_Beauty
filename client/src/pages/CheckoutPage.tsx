@@ -51,6 +51,7 @@ export function CheckoutPage() {
   const { user, authLoading, cart, clearCart } = useShop();
   const quote = useCartQuote();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const home = useHome();
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
@@ -61,10 +62,10 @@ export function CheckoutPage() {
   const numberRef = useRef<HTMLInputElement>(null);
   const quotedReady = Boolean(quote.data?.data.ready);
   useEffect(() => {
-    if (!user || !quotedReady || checkoutTracked.current) return;
+    if (!quotedReady || checkoutTracked.current) return;
     checkoutTracked.current = true;
     track('begin_checkout', { path: '/checkout' });
-  }, [quotedReady, user]);
+  }, [quotedReady]);
   const [form, setForm] = useState({
     recipientName: '',
     phone: '',
@@ -90,19 +91,6 @@ export function CheckoutPage() {
       </main>
     );
   }
-  if (!user) {
-    return (
-      <main className="store-wrap py-16">
-        <h1 className="type-title">Finalizar compra</h1>
-        <p className="mt-4 max-w-xl text-ink-700">Entre ou crie uma conta para confirmar o pedido. Os itens do carrinho continuam salvos neste navegador.</p>
-        <div className="mt-6 flex max-w-xs flex-col gap-3">
-          <Link to="/login?next=/checkout" className="btn-cart">Entrar</Link>
-          <Link to="/cadastro?next=/checkout" className="text-link text-center text-sm">Criar conta</Link>
-        </div>
-      </main>
-    );
-  }
-
   const quoted = quote.data?.data;
 
   function update(field: keyof typeof form, value: string) {
@@ -175,6 +163,7 @@ export function CheckoutPage() {
         home.data?.data.store.freeShippingThresholdCents ?? 0,
       );
       showWhatsapp(popup, href);
+      void queryClient.invalidateQueries({ queryKey: ['my-orders'] });
       clearCart();
       navigate(`/pedido/${response.data.id}`);
     } catch (caught) {
@@ -191,10 +180,20 @@ export function CheckoutPage() {
     <main className="store-wrap grid items-start gap-8 py-8 sm:py-10 lg:grid-cols-[minmax(0,1.1fr)_minmax(280px,0.9fr)]">
       <section className="rounded-3xl border border-blush-200 bg-white p-4 sm:p-6">
         <h1 className="type-title">Entrega</h1>
-        <p className="mt-2 text-sm text-ink-500">Digite o CEP para preencher a rua, o bairro, a cidade e a UF.</p>
+        {!user && (
+          <div className="my-4 rounded-2xl bg-blush-50 p-4 text-sm leading-6 text-ink-700">
+            <p className="font-semibold text-ink-900">Você pode comprar sem criar uma conta.</p>
+            <p>O pedido ficará visível apenas neste navegador. Para acompanhar em outros dispositivos, <Link className="text-link font-semibold underline" to="/login?next=/checkout">entre antes de comprar</Link>.</p>
+          </div>
+        )}
+        <div className="mt-4 rounded-2xl border border-blush-200 bg-blush-50 p-4 text-sm leading-6 text-ink-700">
+          <p className="font-semibold text-ink-900">Como funciona o pagamento</p>
+          <p>Esta etapa registra seu pedido. Nenhuma cobrança acontece no site. Depois, você confirma os detalhes e combina o pagamento com a loja pelo WhatsApp.</p>
+        </div>
+        <p className="mt-4 text-sm text-ink-500">Digite o CEP para preencher a rua, o bairro, a cidade e a UF.</p>
         <div className="mt-6 grid gap-3 sm:grid-cols-2">
-          <label className="text-sm sm:col-span-2">Quem recebe<input className="field mt-1" value={form.recipientName} onChange={(event) => update('recipientName', event.target.value)} /></label>
-          <label className="text-sm">Telefone<input className="field mt-1" value={form.phone} onChange={(event) => update('phone', event.target.value)} /></label>
+          <label className="text-sm sm:col-span-2">Quem recebe<input className="field mt-1" autoComplete="name" required value={form.recipientName} onChange={(event) => update('recipientName', event.target.value)} /></label>
+          <label className="text-sm">Telefone<input className="field mt-1" type="tel" inputMode="tel" autoComplete="tel" required placeholder="(00) 00000-0000" value={form.phone} onChange={(event) => update('phone', event.target.value)} /></label>
           <label className="text-sm">CEP
             <input
               className="field mt-1"
@@ -261,7 +260,7 @@ export function CheckoutPage() {
         </ul>
         <p className="mt-4 text-sm text-ink-500">{quoted?.shippingLabel}</p>
         <p className="mt-2 text-lg font-semibold text-price">Total {quoted ? formatBRL(quoted.totalCents) : '...'}</p>
-        <p className="mt-3 text-xs text-ink-500">Ao confirmar, seu pedido é registrado e o WhatsApp abre com a mensagem pronta para enviar.</p>
+        <p className="mt-3 rounded-xl bg-blush-50 p-3 text-xs leading-5 text-ink-700">Ao confirmar, o pedido fica registrado. O pagamento é combinado com a loja pelo WhatsApp. Se a aba não abrir, você ainda poderá acessar a conversa na próxima tela.</p>
         {error ? <p className="mt-3 text-sm text-magenta-700">{error}</p> : null}
         <button type="button" className="btn-cart mt-4" disabled={pending || !quoted?.ready || !paymentMethod} onClick={() => void confirm()}>
           {pending ? 'Registrando pedido...' : 'Confirmar e abrir WhatsApp'}
@@ -272,6 +271,7 @@ export function CheckoutPage() {
 }
 
 export function OrderPage() {
+  const { user, authLoading } = useShop();
   const { id } = useParams();
   const queryClient = useQueryClient();
   const [confirmCancel, setConfirmCancel] = useState(false);
@@ -279,12 +279,13 @@ export function OrderPage() {
   const [cancelError, setCancelError] = useState('');
   const home = useHome();
   const order = useQuery({
-    queryKey: ['order', id],
-    enabled: Boolean(id),
+    queryKey: ['order', id, user?.id ?? 'guest'],
+    gcTime: 0,
+    enabled: !authLoading && Boolean(id),
     queryFn: () => apiGet<DataResponse<StoreOrder>>(`/api/orders/${id}`),
   });
   const data = order.data?.data;
-  if (order.isLoading) return <main className="store-wrap py-16">Carregando pedido...</main>;
+  if (authLoading || order.isLoading) return <main className="store-wrap py-16">Carregando pedido...</main>;
   if (!data) return <main className="store-wrap py-16">Pedido não encontrado.</main>;
 
   const address = data.address;
@@ -302,7 +303,12 @@ export function OrderPage() {
       <div className="mt-6 rounded-3xl border border-blush-200 bg-white p-4 sm:p-6">
         <p className="text-ink-700">Número {data.orderNumber}</p>
         <p className="mt-1 text-sm text-ink-500">{orderStatusLabel[data.orderStatus] ?? data.orderStatus}</p>
-        {data.orderStatus !== 'CANCELLED' ? <p className="mt-4 text-sm text-ink-700">Seu pedido está confirmado. Envie a mensagem pelo WhatsApp com os itens, a entrega e a forma de pagamento escolhida.</p> : <p className="mt-4 text-sm text-ink-700">Este pedido foi cancelado e não conta como venda.</p>}
+        {data.orderStatus !== 'CANCELLED' ? (
+          <>
+            <p className="mt-4 text-sm leading-6 text-ink-700">O pedido foi registrado. O pagamento ainda precisa ser combinado com a loja. Envie os detalhes pelo WhatsApp para continuar.</p>
+            {whatsapp ? <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="btn-cart mt-4 inline-flex w-full gap-2 sm:w-auto">Abrir pedido no WhatsApp</a> : <p className="mt-4 text-sm text-ink-500">O pedido foi registrado. A loja entrará em contato para combinar o pagamento.</p>}
+          </>
+        ) : <p className="mt-4 text-sm text-ink-700">Este pedido foi cancelado e não conta como venda.</p>}
         <ul className="mt-6 space-y-3">
           {data.items.map((item) => (
             <li key={item.id} className="flex items-center gap-3 border-t border-blush-100 pt-3 first:border-t-0 first:pt-0">
@@ -344,17 +350,18 @@ export function OrderPage() {
           }}>{cancelling ? 'Cancelando...' : 'Confirmar cancelamento'}</button><button type="button" className="text-link text-sm" disabled={cancelling} onClick={() => setConfirmCancel(false)}>Manter pedido</button></div></div> : <button type="button" className="text-link text-sm" onClick={() => setConfirmCancel(true)}>Cancelar pedido</button>}
           {cancelError ? <p role="alert" className="mt-3 text-sm text-magenta-700">{cancelError}</p> : null}
         </div> : null}
-        <Link to="/minha-conta" className="text-link mt-4 inline-block text-sm">Ver meus pedidos</Link>
+        <Link to="/pedidos" className="text-link mt-4 inline-block text-sm">Ver meus pedidos</Link>
       </div>
     </main>
   );
 }
 
-export function useMyOrders() {
-  const { user } = useShop();
+export function useMyOrders(allowGuest = false) {
+  const { user, authLoading } = useShop();
   return useQuery({
     queryKey: ['my-orders', user?.id],
-    enabled: Boolean(user),
+    enabled: !authLoading && (allowGuest || Boolean(user)),
+    gcTime: 0,
     queryFn: () => apiGet<DataResponse<StoreOrder[]>>('/api/orders'),
   });
 }

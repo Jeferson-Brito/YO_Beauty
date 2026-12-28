@@ -315,7 +315,10 @@ export function ProductPage() {
               {item.inStock ? 'Adicionar ao carrinho' : 'Sem estoque'}
             </button>
           </div>
-          <p className="mt-3 min-h-5 text-sm text-magenta-700" aria-live="polite">{notice}</p>
+          <div className="mt-3 flex min-h-6 flex-wrap items-center gap-x-4 text-sm text-magenta-700">
+            <span role="status">{notice}</span>
+            {inCart > 0 && <Link className="ml-auto font-semibold underline underline-offset-4" to="/carrinho">Ver carrinho ({inCart})</Link>}
+          </div>
           {item.shortDescription ? <p className="type-lead mt-4 max-w-xl">{item.shortDescription}</p> : null}
           <p className="type-body mt-2 max-w-xl">{item.description}</p>
 

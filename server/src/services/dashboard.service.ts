@@ -208,7 +208,7 @@ async function loyaltySnapshot(range: TimeRange, rulesValue: unknown) {
   });
   const grouped = new Map<string, { spent: number; dates: Date[] }>();
   for (const order of orders) {
-    if (!isRevenueOrder(order)) continue;
+    if (!order.userId || !isRevenueOrder(order)) continue;
     const current = grouped.get(order.userId) ?? { spent: 0, dates: [] };
     current.spent += order.totalCents;
     current.dates.push(order.createdAt);

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Banknote, ChevronDown, CreditCard, Heart, Menu, Search, ShoppingBag, UserRound, X } from 'lucide-react';
+import { Banknote, ChevronRight, Package, Sparkles, Tag, House, LayoutGrid, ChevronDown, CreditCard, Heart, Menu, Search, ShoppingBag, UserRound, X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { BrandArt } from '../visuals/BrandArt';
@@ -10,9 +10,15 @@ import type { ListResponse, ProductCard, StoreSettings } from '../../types/catal
 import { formatBRL, whatsappHref } from '../../utils/money';
 import { enabledPaymentMethods } from '../../utils/order-whatsapp';
 import { useScrollReveal } from '../visuals/useScrollReveal';
+import { BrandLoadingMark } from '../visuals/BrandLoadingMark';
 export function StoreLayout() {
   const home = useHome();
   const location = useLocation();
+  const [loaderElapsed, setLoaderElapsed] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setLoaderElapsed(true), 5000);
+    return () => window.clearTimeout(timer);
+  }, []);
   const contentRef = useRef<HTMLDivElement>(null);
   useScrollReveal(contentRef, `${location.pathname}:${home.isLoading}`);
   useEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' }); }, [location.pathname, location.search]);
@@ -25,10 +31,10 @@ export function StoreLayout() {
     track('page_view', { path: location.pathname });
   }, [location.pathname, loadedStore]);
 
-  if (home.isLoading) {
+  if (home.isLoading || (!loaderElapsed && !home.isError)) {
     return (
-      <div className="grid min-h-screen place-items-center bg-header">
-        <img src="/brand/logo-transparente.png" alt="Yo Beauty" className="h-28 w-28 object-contain" />
+      <div className="brand-loader-screen grid min-h-screen place-items-center overflow-hidden bg-header">
+        <BrandLoadingMark />
       </div>
     );
   }
@@ -78,6 +84,7 @@ function SiteHeader({ categories }: { categories: { name: string; slug: string }
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [searchExpanded, setSearchExpanded] = useState(false);
+  const menuRef = useRef<HTMLDialogElement>(null);
   const headerRef = useRef<HTMLElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const compact = scrolled;
@@ -112,12 +119,11 @@ function SiteHeader({ categories }: { categories: { name: string; slug: string }
     if (!open) return;
     const previous = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    headerRef.current?.querySelector<HTMLButtonElement>('.store-mobile-menu button')?.focus({ preventScroll: true });
-    const close = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpen(false); };
-    window.addEventListener('keydown', close);
+    const dialog = menuRef.current;
+    dialog?.showModal();
     return () => {
       document.body.style.overflow = previous;
-      window.removeEventListener('keydown', close);
+      dialog?.close();
       headerRef.current?.querySelector<HTMLButtonElement>('button[aria-label="Abrir menu"]')?.focus({ preventScroll: true });
     };
   }, [open]);
@@ -170,8 +176,8 @@ function SiteHeader({ categories }: { categories: { name: string; slug: string }
   const waiting = query.length > 0 && (query !== debounced || suggestions.isFetching);
 
   return (
-    <header ref={headerRef} className={`store-header bg-header ${compact ? 'is-compact' : ''}`}>
-      <div className={`header-main store-wrap grid grid-cols-[auto_1fr_auto] items-center lg:grid-cols-[1fr_auto_1fr] ${compact ? 'gap-3 py-2' : 'gap-4 py-4'}`}>
+    <header ref={headerRef} className={`store-header ${compact ? 'is-compact' : ''}`}>
+      <div className={`header-main store-wrap grid grid-cols-[auto_1fr_auto] items-center lg:grid-cols-[1fr_auto_1fr] gap-3`}>
         <button type="button" className={`grid h-11 w-11 place-items-center text-ink-700 transition hover:text-magenta-600 ${compact ? '' : 'lg:hidden'}`} aria-label="Abrir menu" aria-expanded={open} onClick={() => setOpen(true)}>
           <Menu />
         </button>
@@ -199,7 +205,7 @@ function SiteHeader({ categories }: { categories: { name: string; slug: string }
                 if (event.key === 'Escape') { setSuggestOpen(false); setSearchExpanded(false); }
               }}
               placeholder="O que você procura?"
-              className={`w-full rounded-full border border-blush-200 bg-white pr-4 pl-11 text-sm outline-none placeholder:text-ink-500 focus:border-magenta-400 lg:max-w-xs ${compact ? 'py-2' : 'py-2.5'}`}
+              className={`w-full rounded-full border border-blush-200 bg-blush-50 pr-4 pl-11 text-base focus:bg-white placeholder:text-ink-500 focus:border-magenta-400 lg:max-w-xs ${compact ? 'py-2' : 'py-2.5'}`}
             />
           </label>
           {suggestOpen && query.length > 0 ? (
@@ -236,7 +242,7 @@ function SiteHeader({ categories }: { categories: { name: string; slug: string }
           <img
             src="/brand/logo-horizontal.png"
             alt="Yo Beauty"
-            className="header-logo h-auto w-[132px] object-contain sm:w-[156px] lg:w-[180px]"
+            className="header-logo h-auto w-[120px] object-contain sm:w-[144px] lg:w-[160px]"
           />
         </Link>
         <div className={`col-start-3 row-start-1 flex items-center justify-end text-ink-700 ${compact ? 'gap-4' : 'gap-5'}`}>
@@ -250,7 +256,7 @@ function SiteHeader({ categories }: { categories: { name: string; slug: string }
             <Heart className="mx-auto" size={22} />
             <span className={compact ? 'sr-only' : 'mt-1 block text-[11px]'}>Favoritos</span>
           </Link>
-          <Link to="/carrinho" aria-label={`Meu carrinho, ${cartCount} itens`} className="relative text-center transition hover:text-magenta-600">
+          <Link to="/carrinho" aria-label={`Meu carrinho, ${cartCount} ${cartCount === 1 ? 'item' : 'itens'}`} className="relative text-center transition hover:text-magenta-600">
             <ShoppingBag className="mx-auto" size={22} />
             <span className="absolute -top-2 right-0 grid h-5 min-w-5 translate-x-1/3 place-items-center rounded-full bg-magenta-500 px-1 text-[10px] font-semibold text-white">
               {cartCount}
@@ -259,10 +265,19 @@ function SiteHeader({ categories }: { categories: { name: string; slug: string }
           </Link>
         </div>
       </div>
-      <nav className={`header-categories store-wrap hidden items-start justify-center lg:flex ${compact ? 'gap-x-6 gap-y-2 pb-2' : 'gap-x-8 gap-y-3 pb-4'}`} aria-label="Categorias">
+      {!compact && (
+        <nav aria-label="Atalhos da loja" className="flex items-center justify-evenly border-t border-blush-100 text-sm font-semibold lg:hidden">
+          <NavLink to="/produtos" className="py-3 aria-[current=page]:text-magenta-700">Produtos</NavLink>
+          <NavLink to="/lancamentos" className="py-3 aria-[current=page]:text-magenta-700">Lançamentos</NavLink>
+          <NavLink to="/ofertas" className="py-3 text-magenta-700">Ofertas</NavLink>
+        </nav>
+      )}
+      <nav className={`header-categories store-wrap hidden items-start justify-center lg:flex ${compact ? 'gap-x-6 gap-y-2 pb-2' : 'gap-x-6 gap-y-3 pb-4'}`} aria-label="Categorias">
         <NavLink to="/" end className="nav-link inline-flex h-5 items-center leading-none">
           Início
         </NavLink>
+        <NavLink to="/pedidos" className="nav-link inline-flex h-5 items-center">Meus pedidos</NavLink>
+        <NavLink to="/produtos" className="nav-link inline-flex h-5 items-center">Todos os produtos</NavLink>
         <div className="group relative flex">
           <button type="button" className="nav-link inline-flex h-5 items-center gap-1 leading-none group-hover:text-magenta-600" aria-haspopup="true" aria-current={onCategoryPage ? 'page' : undefined}>
             <span className="underline-offset-[6px] group-hover:underline">Categorias</span>
@@ -286,49 +301,52 @@ function SiteHeader({ categories }: { categories: { name: string; slug: string }
         <NavLink to="/lancamentos" className="nav-link inline-flex h-5 items-center leading-none">
           Lançamentos
         </NavLink>
-        <span className="cursor-default text-center text-[13px] font-medium tracking-[0.14em] text-ink-500/60 uppercase">
-          <span className="inline-flex h-5 items-center leading-none">Cupons</span>
-          <span className="mt-0.5 block text-[10px] font-normal tracking-normal text-ink-500 normal-case">em breve</span>
-        </span>
         <NavLink to="/ofertas" className="nav-link inline-flex h-5 items-center leading-none">
           Ofertas
         </NavLink>
       </nav>
       {open ? (
-        <div className={`store-mobile-menu fixed inset-0 z-40 bg-ink-900/40 ${compact ? '' : 'lg:hidden'}`} onClick={() => setOpen(false)}>
-          <div className="menu-enter h-full w-[min(320px,88vw)] overflow-y-auto bg-header p-6" onClick={(event) => event.stopPropagation()}>
-            <button type="button" className="transition hover:text-magenta-600" aria-label="Fechar menu" onClick={() => setOpen(false)}>
-              <X />
-            </button>
-            <div className="mt-6 flex flex-col gap-4">
-              <NavLink to="/" end className="nav-link" onClick={() => setOpen(false)}>
-                Início
-              </NavLink>
-              <span className="nav-link">Categorias</span>
-              {categoryLinks.map((category) => (
-                <Link key={category.slug} to={`/categoria/${category.slug}`} className="pl-3 text-sm text-ink-700 transition hover:text-magenta-600" onClick={() => setOpen(false)}>
-                  {category.name}
-                </Link>
-              ))}
-              <NavLink to="/lancamentos" className="nav-link" onClick={() => setOpen(false)}>
-                Lançamentos
-              </NavLink>
-              <span className="text-sm font-medium tracking-[0.14em] text-ink-500/60 uppercase">
-                Cupons
-                <span className="mt-0.5 block text-[10px] font-normal tracking-normal text-ink-500 normal-case">em breve</span>
-              </span>
-              <NavLink to="/ofertas" className="nav-link" onClick={() => setOpen(false)}>
-                Ofertas
-              </NavLink>
-              <Link to={user ? '/minha-conta' : '/login'} className="text-link" onClick={() => setOpen(false)}>
-                Minha conta
-              </Link>
-              <Link to="/favoritos" className="text-link" onClick={() => setOpen(false)}>
-                Favoritos
-              </Link>
+        <dialog
+          ref={menuRef}
+          aria-label="Menu da loja"
+          className="store-mobile-menu menu-enter fixed inset-y-0 left-0 m-0 h-dvh max-h-none w-[min(370px,89vw)] max-w-none overflow-y-auto overscroll-contain bg-white text-ink-900 shadow-2xl backdrop:bg-ink-900/45 backdrop:backdrop-blur-sm"
+          onCancel={() => setOpen(false)}
+          onClick={(event) => { if (event.target === event.currentTarget) setOpen(false); }}
+        >
+          <div className="flex min-h-full flex-col">
+            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-blush-100 bg-white px-5 py-3">
+              <img src="/brand/logo-horizontal.png" alt="Yo Beauty" className="w-32" />
+              <button type="button" className="grid size-11 place-items-center rounded-full bg-blush-50 text-ink-700 hover:bg-blush-100" aria-label="Fechar menu" onClick={() => setOpen(false)}>
+                <X size={21} />
+              </button>
             </div>
+            <nav aria-label="Loja" className="px-5 py-4">
+              <div className="mb-4 grid grid-cols-2 gap-2 text-sm font-semibold">
+                <NavLink to="/lancamentos" className="flex min-h-12 items-center justify-center gap-1.5 rounded-xl bg-blush-100 text-magenta-900" onClick={() => setOpen(false)}>
+                  <Sparkles size={17} /> Lançamentos
+                </NavLink>
+                <NavLink to="/ofertas" className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-magenta-700 text-white" onClick={() => setOpen(false)}>
+                  <Tag size={17} /> Ofertas
+                </NavLink>
+              </div>
+              <NavLink to="/" end className="drawer-link" onClick={() => setOpen(false)}><House /> Início</NavLink>
+              <NavLink to="/produtos" className="drawer-link" onClick={() => setOpen(false)}><LayoutGrid /> Todos os produtos</NavLink>
+              <h2 className="mt-4 border-t border-blush-100 pt-4 pb-2 font-script text-3xl font-semibold">Categorias</h2>
+              {categoryLinks.map((category) => (
+                <NavLink key={category.slug} to={'/categoria/' + category.slug} className="drawer-link justify-between" onClick={() => setOpen(false)}>
+                  {category.name}<ChevronRight />
+                </NavLink>
+              ))}
+            </nav>
+            <nav aria-label="Área do cliente" className="mt-auto bg-blush-50 px-5 py-4">
+              <NavLink to="/pedidos" className="drawer-link" onClick={() => setOpen(false)}><Package /> Meus pedidos</NavLink>
+              <NavLink to="/favoritos" className="drawer-link" onClick={() => setOpen(false)}><Heart /> Favoritos</NavLink>
+              <NavLink to={user ? '/minha-conta' : '/login'} className="drawer-link" onClick={() => setOpen(false)}>
+                <UserRound /> {user ? 'Minha conta' : 'Entrar ou criar conta'}
+              </NavLink>
+            </nav>
           </div>
-        </div>
+        </dialog>
       ) : null}
     </header>
   );

@@ -9,7 +9,7 @@ import { SettingsPage } from '../pages/admin/SettingsAdmin';
 import { DashboardPage } from '../pages/admin/DashboardAdmin';
 import { OrdersPage } from '../pages/admin/OrdersAdmin';
 import { CartPage, FavoritesPage } from '../pages/CartPage';
-import { AccountPage, LoginPage, RegisterPage } from '../pages/AuthPages';
+import { AccountPage, LoginPage, OrdersPage as CustomerOrdersPage, RegisterPage } from '../pages/AuthPages';
 import { CheckoutPage, OrderPage } from '../pages/CheckoutPage';
 import { CatalogPage, CategoryPage, ProductPage, ShelfPage } from '../pages/CatalogPage';
 import { ContentPage } from '../pages/ContentPage';
@@ -45,6 +45,7 @@ export const router = createBrowserRouter([
       { path: '/produto/:slug', element: <ProductPage /> },
       { path: '/carrinho', element: <CartPage /> },
       { path: '/checkout', element: <CheckoutPage /> },
+      { path: '/pedidos', element: <CustomerOrdersPage /> },
       { path: '/pedido/:id', element: <OrderPage /> },
       { path: '/favoritos', element: <FavoritesPage /> },
       { path: '/login', element: <LoginPage /> },

@@ -50,7 +50,7 @@ Faturamento dos pedidos confirmados dividido pela quantidade de pedidos não can
 
 ## Cancelamentos
 
-Cliente autenticado pode cancelar apenas o próprio pedido. Administrador pode cancelar qualquer pedido. O cancelamento retira a venda, os itens vendidos, o ticket e a compra da fidelização na data original de criação. Não há lançamento de estorno financeiro: o site não acompanha pagamentos externos.
+Clientes podem cancelar os próprios pedidos. Visitantes precisam do cookie do navegador da compra. Pedidos sem conta entram nas vendas e ficam fora da segmentação de fidelidade. Administrador pode cancelar qualquer pedido. O cancelamento retira a venda, os itens vendidos, o ticket e a compra da fidelização na data original de criação. Não há lançamento de estorno financeiro: o site não acompanha pagamentos externos.
 
 O estoque é devolvido dentro da mesma transação, após assumir atomicamente o cancelamento. Chamadas concorrentes ou repetidas não devolvem estoque duas vezes. O histórico do pedido permanece disponível.
 

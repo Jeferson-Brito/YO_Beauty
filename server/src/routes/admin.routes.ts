@@ -20,6 +20,7 @@ import {
   removePage,
   removeSection,
   reorderImages,
+  replaceImage,
   updateBanner,
   updateCategory,
   updateImage,
@@ -52,6 +53,7 @@ adminRoutes.patch('/products/:id', updateProduct);
 adminRoutes.get('/products/:id/changes', listChanges);
 adminRoutes.post('/products/:id/images', uploadImage, addImage);
 adminRoutes.patch('/products/:id/images/reorder', reorderImages);
+adminRoutes.put('/products/:id/images/:imageId', uploadImage, replaceImage);
 adminRoutes.patch('/products/:id/images/:imageId', updateImage);
 adminRoutes.delete('/products/:id/images/:imageId', removeImage);
 

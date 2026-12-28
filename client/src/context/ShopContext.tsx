@@ -32,12 +32,10 @@ type ShopContextValue = {
 const ShopContext = createContext<ShopContextValue | null>(null);
 const CART_KEY = 'yb_cart';
 const FAVORITE_KEY = 'yb_favorites';
-const PENDING_CART_KEY = 'yb_pending_cart';
 
 function mergeCart(current: CartLine[], product: ProductCard, quantity: number): CartLine[] {
   const existing = current.find((line) => line.id === product.id);
   if (!existing) {
-    track('add_to_cart', { productId: product.id, properties: { quantity } });
     return [
       ...current,
       {
@@ -52,7 +50,6 @@ function mergeCart(current: CartLine[], product: ProductCard, quantity: number):
   }
   return current.map((line) => {
     if (line.id !== product.id) return line;
-    track('add_to_cart', { productId: product.id, properties: { quantity } });
     return { ...line, quantity: line.quantity + quantity };
   });
 }
@@ -84,20 +81,6 @@ export function ShopProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => localStorage.setItem(CART_KEY, JSON.stringify(cart)), [cart]);
   useEffect(() => localStorage.setItem(FAVORITE_KEY, JSON.stringify(favorites)), [favorites]);
-  useEffect(() => {
-    if (!session.data) return;
-    const raw = sessionStorage.getItem(PENDING_CART_KEY);
-    if (!raw) return;
-    sessionStorage.removeItem(PENDING_CART_KEY);
-    try {
-      const pending = JSON.parse(raw) as { product: ProductCard; quantity?: number };
-      if (!pending.product?.inStock || !pending.product.id) return;
-      const quantity = Math.max(1, pending.quantity ?? 1);
-      setCart((current) => mergeCart(current, pending.product, quantity));
-    } catch {
-      sessionStorage.removeItem(PENDING_CART_KEY);
-    }
-  }, [session.data]);
 
   const value = useMemo<ShopContextValue>(() => {
     const cartCount = cart.reduce((sum, line) => sum + line.quantity, 0);
@@ -114,16 +97,8 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       cart,
       cartCount,
       addToCart: (product, quantity = 1) => {
-        if (!product.inStock) return false;
-        if (session.isLoading) return false;
-        if (!session.data) {
-          const path = `${window.location.pathname}${window.location.search}`;
-          if (!path.startsWith('/login') && !path.startsWith('/cadastro')) {
-            sessionStorage.setItem(PENDING_CART_KEY, JSON.stringify({ product, quantity }));
-            window.location.assign(`/login?next=${encodeURIComponent(path)}`);
-          }
-          return false;
-        }
+        if (!product.inStock || !Number.isSafeInteger(quantity) || quantity < 1) return false;
+        track('add_to_cart', { productId: product.id, properties: { quantity } });
         setCart((current) => mergeCart(current, product, quantity));
         return true;
       },

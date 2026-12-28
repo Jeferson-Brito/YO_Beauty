@@ -1,7 +1,7 @@
 import { Router, type RequestHandler } from 'express';
 import { env } from '../config/env';
 import { cancelMyOrder, getMyOrder, listMyOrders, placeOrder, quoteCart } from '../controllers/order.controller';
-import { requireAuth } from '../middlewares/auth';
+import { optionalAuth } from '../middlewares/auth';
 import { orderRateLimit } from '../middlewares/rate-limit';
 
 const limitOrder: RequestHandler = env.NODE_ENV === 'test' ? (_req, _res, next) => next() : orderRateLimit;
@@ -9,8 +9,13 @@ const limitOrder: RequestHandler = env.NODE_ENV === 'test' ? (_req, _res, next) 
 export const orderRoutes = Router();
 
 orderRoutes.post('/checkout/quote', quoteCart);
-orderRoutes.post('/orders', limitOrder, requireAuth, placeOrder);
-orderRoutes.get('/orders', requireAuth, listMyOrders);
-orderRoutes.get('/orders/:id', requireAuth, getMyOrder);
+orderRoutes.use('/orders', (_req, res, next) => {
+  res.set('Cache-Control', 'private, no-store');
+  next();
+});
 
-orderRoutes.post('/orders/:id/cancel', limitOrder, requireAuth, cancelMyOrder);
+orderRoutes.post('/orders', limitOrder, optionalAuth, placeOrder);
+orderRoutes.get('/orders', optionalAuth, listMyOrders);
+orderRoutes.get('/orders/:id', optionalAuth, getMyOrder);
+
+orderRoutes.post('/orders/:id/cancel', limitOrder, optionalAuth, cancelMyOrder);

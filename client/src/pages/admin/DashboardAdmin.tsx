@@ -128,7 +128,7 @@ export function DashboardPage() {
         </div>
       </div>
       {exportError ? <Notice>{exportError}</Notice> : null}
-      {report.isError ? <Notice>Não foi possível carregar os indicadores.</Notice> : null}
+      {report.isError ? <div><Notice>Não foi possível carregar os indicadores.</Notice><button type="button" className="admin-secondary-button mt-2" onClick={() => void report.refetch()}>Tentar novamente</button></div> : null}
       {data ? <Report data={data} /> : !report.isError ? <p role="status" className="admin-panel rounded-2xl bg-white p-8 text-sm text-ink-500">{preset === 'custom' && (!startDate || !endDate) ? 'Selecione as datas de início e fim para ver seus resultados.' : 'Carregando indicadores...'}</p> : null}
     </div>
   );

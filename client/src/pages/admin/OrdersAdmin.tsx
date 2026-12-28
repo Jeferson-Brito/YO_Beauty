@@ -1,5 +1,5 @@
 import { orderStatusLabel } from '../../utils/order-status';
-import { ChevronDown, ClipboardList } from 'lucide-react';
+import { ChevronDown, ClipboardList, Search } from 'lucide-react';
 import { Pagination } from '../../components/catalog/Pagination';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -33,9 +33,15 @@ export function OrdersPage() {
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<string | null>(null);
   const [error, setError] = useState('');
+  const [searchInput, setSearchInput] = useState('');
+  const [query, setQuery] = useState('');
+  const [status, setStatus] = useState('ALL');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [cancelling, setCancelling] = useState<string | null>(null);
   const orders = useQuery({
-    queryKey: ['admin', 'orders', page],
-    queryFn: () => apiGet<ListResponse<AdminOrder>>(`/api/admin/orders?page=${page}`),
+    queryKey: ['admin', 'orders', page, query, status, startDate, endDate],
+    queryFn: () => apiGet<ListResponse<AdminOrder>>(`/api/admin/orders?page=${page}&status=${status}&q=${encodeURIComponent(query)}${startDate ? `&startDate=${startDate}` : ''}${endDate ? `&endDate=${endDate}` : ''}`),
   });
   const detail = useQuery({
     queryKey: ['admin', 'order', selected],
@@ -44,7 +50,10 @@ export function OrdersPage() {
   });
 
   async function cancel(id: string) {
+    const target = list.find((item) => item.id === id);
+    if (!target || !window.confirm(`Cancelar o pedido ${target.orderNumber} de ${target.customerName}? O estoque dos produtos será devolvido.`)) return;
     setError('');
+    setCancelling(id);
     try {
       await apiSend(`/api/admin/orders/${id}/cancel`, 'POST');
       await queryClient.invalidateQueries({ queryKey: ['admin', 'orders'] });
@@ -54,6 +63,8 @@ export function OrdersPage() {
       await queryClient.invalidateQueries({ queryKey: ['home'] });
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : 'Não foi possível cancelar.');
+    } finally {
+      setCancelling(null);
     }
   }
 
@@ -63,7 +74,24 @@ export function OrdersPage() {
   return (
     <div>
       <PageHeader title="Pedidos" hint="Acompanhe os pedidos, confira os detalhes e organize o atendimento." />
-      {orders.isError ? <Notice>Não foi possível carregar os pedidos.</Notice> : null}
+      <form className="admin-panel mb-5 flex flex-col gap-3 rounded-2xl border border-blush-200 bg-white p-4 sm:flex-row sm:flex-wrap lg:flex-nowrap" onSubmit={(event) => { event.preventDefault(); setQuery(searchInput.trim()); setPage(1); }}>
+        <label className="relative min-w-0 flex-1">
+          <span className="sr-only">Buscar pedido, cliente, telefone ou e-mail</span>
+          <Search size={17} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-500" />
+          <input className="field pl-10" value={searchInput} onChange={(event) => setSearchInput(event.target.value)} placeholder="Pedido, cliente, telefone ou e-mail" />
+        </label>
+        <label className="sm:w-56">
+          <span className="sr-only">Filtrar por situação</span>
+          <select className="field rounded-2xl bg-white" value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}>
+            <option value="ALL">Todas as situações</option>
+            {Object.entries(orderStatusLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+        <label className="text-xs text-ink-500">De<input aria-label="Data inicial" type="date" className="field mt-1" value={startDate} max={endDate || undefined} onChange={(event) => { setStartDate(event.target.value); setPage(1); }} /></label>
+        <label className="text-xs text-ink-500">Até<input aria-label="Data final" type="date" className="field mt-1" value={endDate} min={startDate || undefined} onChange={(event) => { setEndDate(event.target.value); setPage(1); }} /></label>
+        <button type="submit" className="btn-cart w-auto px-5">Buscar</button>
+      </form>
+      {orders.isError ? <div className="mb-4"><Notice>Não foi possível carregar os pedidos. Confira sua conexão e tente novamente.</Notice><button type="button" className="admin-secondary-button mt-2" onClick={() => void orders.refetch()}>Tentar novamente</button></div> : null}
       <div className="space-y-3">
         {list.map((item) => {
           const open = selected === item.id;
@@ -72,7 +100,7 @@ export function OrdersPage() {
               <button type="button" aria-expanded={open} className="flex w-full flex-wrap items-center justify-between gap-3 px-4 py-4 text-left hover:bg-blush-50 sm:px-5" onClick={() => setSelected(open ? null : item.id)}>
                 <span>
                   <span className="block font-medium text-ink-900">{item.orderNumber}</span>
-                  <span className="mt-0.5 block text-sm text-ink-500">{item.customerName} · {new Date(item.createdAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</span>
+                  <span className="mt-0.5 block text-sm text-ink-500">{item.customerName}{item.customerEmail ? '' : ' · Compra sem conta'} · {new Date(item.createdAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Recife' })}</span>
                 </span>
                 <span className="flex items-center gap-3">
                   <span className="font-semibold text-price">{formatBRL(item.totalCents)}</span>
@@ -81,7 +109,8 @@ export function OrdersPage() {
               </button>
               {open ? (
                 <div className="border-t border-blush-100 px-4 py-4 text-sm sm:px-5">
-                  {!order ? <p className="text-ink-500">Carregando pedido...</p> : null}
+                  {!order && detail.isError ? <div><Notice>Não foi possível carregar os detalhes do pedido.</Notice><button type="button" className="admin-secondary-button mt-2" onClick={() => void detail.refetch()}>Tentar novamente</button></div> : null}
+                  {!order && !detail.isError ? <p className="text-ink-500">Carregando pedido...</p> : null}
                   {order && order.id === item.id ? (
                     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_16rem]">
                       <div>
@@ -98,7 +127,7 @@ export function OrdersPage() {
                       </div>
                       <div className="rounded-2xl bg-blush-50 p-4">
                         <p className="font-medium text-ink-900">{order.customerName}</p>
-                        <p className="mt-1 text-ink-500">{order.customerEmail}</p>
+                        <p className="mt-1 text-ink-500">{order.customerEmail || 'Compra sem conta'}</p>
                         <p className="text-ink-500">{order.customerPhone}</p>
                         <p className="mt-3 text-ink-700">
                           {order.address.street}, {order.address.number}
@@ -121,8 +150,8 @@ export function OrdersPage() {
                         </button>
                         <p className="mt-2 text-xs text-ink-500">Na janela do Windows, escolha a MobilePrinter MPT-2. O papel é de 58 mm.</p>
                         {order.orderStatus !== 'CANCELLED' ? (
-                          <button type="button" className="mt-4 text-sm text-magenta-700" onClick={() => void cancel(order.id)}>
-                            Cancelar e devolver o estoque
+                          <button type="button" className="mt-4 text-sm text-magenta-700 disabled:opacity-60" disabled={cancelling === order.id} onClick={() => void cancel(order.id)}>
+                            {cancelling === order.id ? 'Cancelando…' : 'Cancelar e devolver o estoque'}
                           </button>
                         ) : null}
                         {error ? <div className="mt-3"><Notice>{error}</Notice></div> : null}
@@ -142,6 +171,15 @@ export function OrdersPage() {
 }
 
 function StatusChip({ status, label }: { status: string; label: string }) {
-  const tone = status === 'CANCELLED' ? 'bg-zinc-100 text-zinc-500' : status !== 'CANCELLED' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800';
+  const tones: Record<string, string> = {
+    CONFIRMED: 'bg-sky-50 text-sky-700',
+    AWAITING_PAYMENT: 'bg-amber-50 text-amber-800',
+    PAID_AWAITING_PROCESSING: 'bg-amber-50 text-amber-800',
+    PROCESSING: 'bg-violet-50 text-violet-700',
+    SHIPPED: 'bg-indigo-50 text-indigo-700',
+    DELIVERED: 'bg-emerald-50 text-emerald-700',
+    CANCELLED: 'bg-zinc-100 text-zinc-600',
+  };
+  const tone = tones[status] ?? 'bg-amber-50 text-amber-800';
   return <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold tracking-wide uppercase ${tone}`}>{label}</span>;
 }

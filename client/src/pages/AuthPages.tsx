@@ -246,6 +246,23 @@ function orderItemsText(items: { quantity: number; name: string }[]) {
   return extra > 0 ? `${names.join(', ')} ${rest}` : names.join(', ');
 }
 
+export function OrdersPage() {
+  const { user, authLoading } = useShop();
+  const orders = useMyOrders(true);
+  if (authLoading) return <main className="store-wrap py-12">Carregando…</main>;
+  return (
+    <main className="store-wrap max-w-3xl py-8">
+      {!user && (
+        <p className="mb-6 rounded-2xl bg-blush-50 p-4 text-sm leading-6 text-ink-700">
+          Aqui aparecem as compras feitas sem login neste navegador. Limpar os cookies remove o acesso.
+          {' '}<Link to="/login?next=/pedidos" className="text-link font-semibold underline">Entrar para ver pedidos da conta</Link>
+        </p>
+      )}
+      <OrdersPreview orders={orders} />
+    </main>
+  );
+}
+
 function OrdersPreview({ orders }: { orders: ReturnType<typeof useMyOrders> }) {
   const list = orders.data?.data ?? [];
   return (

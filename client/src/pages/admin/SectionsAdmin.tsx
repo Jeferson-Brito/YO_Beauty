@@ -71,6 +71,7 @@ export function SectionsPage() {
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState('');
   const [saved, setSaved] = useState('');
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (creating || draft.id || !sections.data?.data[0]) return;
@@ -120,6 +121,8 @@ export function SectionsPage() {
   }
 
   async function save() {
+    if (saving) return;
+    setSaving(true);
     setError('');
     setSaved('');
     const body = {
@@ -147,6 +150,8 @@ export function SectionsPage() {
       await refresh();
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : 'Não foi possível salvar.');
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -180,7 +185,7 @@ export function SectionsPage() {
         hint="Escolha uma faixa da página inicial para ajustar título, produtos e onde ela aparece."
         action={<button type="button" className="btn-cart w-auto shrink-0 px-6" onClick={() => { setCreating(true); setDraft(empty); setError(''); setSaved(''); }}>Nova seção</button>}
       />
-      {sections.isError ? <Notice>Não foi possível carregar as seções.</Notice> : null}
+      {sections.isError ? <div className="mb-4"><Notice>Não foi possível carregar as seções.</Notice><button type="button" className="admin-secondary-button mt-2" onClick={() => void sections.refetch()}>Tentar novamente</button></div> : null}
       <div className="mb-4 flex flex-wrap gap-2">
         {list.map((section) => {
           const current = !creating && draft.id === section.id;
@@ -207,7 +212,7 @@ export function SectionsPage() {
           <div className="flex items-center gap-4">
             {draft.id ? <button type="button" className="text-sm text-magenta-700" onClick={() => void remove()}>Excluir</button> : null}
             {creating ? <button type="button" className="text-sm text-ink-500" onClick={() => { setCreating(false); setDraft(empty); }}>Cancelar</button> : null}
-            <button type="button" className="btn-cart w-auto shrink-0 px-6" onClick={() => void save()}>Salvar</button>
+            <button type="button" className="btn-cart w-auto shrink-0 px-6 disabled:opacity-60" disabled={saving} onClick={() => void save()}>{saving ? 'Salvando…' : 'Salvar'}</button>
           </div>
         </div>
         <div className="grid gap-4 md:grid-cols-2">

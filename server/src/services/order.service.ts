@@ -1,9 +1,19 @@
 import { randomBytes } from 'node:crypto';
-import type { Prisma, Product } from '@prisma/client';
+import type { OrderStatus, Prisma, Product } from '@prisma/client';
+import { DateTime } from 'luxon';
 import { prisma } from '../config/prisma';
+import { env } from '../config/env';
 import { effectivePriceCents } from '../domain/pricing';
 import { AppError } from '../lib/errors';
 import { pageMeta, pageWindow } from '../schemas/catalog.schema';
+
+type Guest = { guestHash: string };
+type Viewer = Guest | { id: string; role: string };
+
+function canAccess(order: { userId: string | null; guestHash: string | null }, viewer: Viewer) {
+  if ('guestHash' in viewer) return order.userId === null && order.guestHash === viewer.guestHash;
+  return viewer.role === 'ADMIN' || order.userId === viewer.id;
+}
 
 type RequestedItem = { productId: string; quantity: number };
 
@@ -212,7 +222,7 @@ export const orderService = {
   },
 
   async place(
-    user: { id: string; name: string; email: string },
+    user: Guest | { id: string; email: string },
     input: { items: RequestedItem[]; phone: string; address: AddressInput; paymentMethod: string },
   ) {
     const requested = mergeItems(input.items);
@@ -250,9 +260,9 @@ export const orderService = {
       const created = await tx.order.create({
         data: {
           orderNumber,
-          userId: user.id,
+          ...('guestHash' in user ? { guestHash: user.guestHash } : { userId: user.id }),
           customerName: snapshot.recipientName,
-          customerEmail: user.email,
+          customerEmail: 'email' in user ? user.email : '',
           customerPhone: input.phone,
           shippingAddressSnapshot: snapshot,
           subtotalCents,
@@ -275,7 +285,7 @@ export const orderService = {
         include: orderInclude,
       });
 
-      await tx.address.create({
+      if ('id' in user) await tx.address.create({
         data: {
           userId: user.id,
           recipientName: snapshot.recipientName,
@@ -295,9 +305,9 @@ export const orderService = {
     return present(order);
   },
 
-  async listMine(userId: string) {
+  async listMine(viewer: Viewer) {
     const orders = await prisma.order.findMany({
-      where: { userId },
+      where: 'guestHash' in viewer ? { guestHash: viewer.guestHash } : { userId: viewer.id },
       orderBy: { createdAt: 'desc' },
       include: orderInclude,
       take: 30,
@@ -305,25 +315,32 @@ export const orderService = {
     return presentMany(orders);
   },
 
-  async getForUser(id: string, user: { id: string; role: string }) {
+  async getForUser(id: string, user: Viewer) {
     const order = await prisma.order.findUnique({ where: { id }, include: orderInclude });
-    if (!order || (order.userId !== user.id && user.role !== 'ADMIN')) {
+    if (!order || !canAccess(order, user)) {
       throw new AppError(404, 'Pedido não encontrado.', 'ORDER_NOT_FOUND');
     }
     return present(order);
   },
 
-  async listAdmin(query: { page: number; pageSize: number; q?: string }) {
+  async listAdmin(query: { page: number; pageSize: number; q?: string; status: string; startDate?: string; endDate?: string }) {
     const window = pageWindow(query.page, query.pageSize);
-    const where: Prisma.OrderWhereInput = query.q
-      ? {
-          OR: [
-            { orderNumber: { contains: query.q } },
-            { customerEmail: { contains: query.q } },
-            { customerName: { contains: query.q } },
+    const start = query.startDate ? DateTime.fromISO(query.startDate, { zone: env.STORE_TIMEZONE }).startOf('day') : null;
+    const end = query.endDate ? DateTime.fromISO(query.endDate, { zone: env.STORE_TIMEZONE }).plus({ days: 1 }).startOf('day') : null;
+    if (start && !start.isValid || end && !end.isValid) throw new AppError(400, 'Informe datas válidas.', 'INVALID_ORDER_DATES');
+    if (start && end && start.toMillis() > end.minus({ days: 1 }).toMillis()) throw new AppError(400, 'A data final precisa ser igual ou posterior à inicial.', 'INVALID_ORDER_DATES');
+    const where: Prisma.OrderWhereInput = {
+      ...(query.status !== 'ALL' ? { orderStatus: query.status as OrderStatus } : {}),
+      ...(start || end ? { createdAt: { ...(start ? { gte: start.toUTC().toJSDate() } : {}), ...(end ? { lt: end.toUTC().toJSDate() } : {}) } } : {}),
+      ...(query.q ? {
+        OR: [
+          { orderNumber: { contains: query.q } },
+          { customerEmail: { contains: query.q } },
+          { customerName: { contains: query.q } },
+          { customerPhone: { contains: query.q } },
           ],
-        }
-      : {};
+      } : {}),
+    };
     const [orders, total] = await prisma.$transaction([
       prisma.order.findMany({
         where,
@@ -337,9 +354,9 @@ export const orderService = {
     return { data: await presentMany(orders), meta: pageMeta(query.page, query.pageSize, total) };
   },
 
-  async cancel(id: string, actor: { id: string; role: string }) {
+  async cancel(id: string, actor: Viewer) {
     const existing = await prisma.order.findUnique({ where: { id }, include: { items: true } });
-    if (!existing || (actor.role !== 'ADMIN' && existing.userId !== actor.id)) throw new AppError(404, 'Pedido não encontrado.', 'ORDER_NOT_FOUND');
+    if (!existing || !canAccess(existing, actor)) throw new AppError(404, 'Pedido não encontrado.', 'ORDER_NOT_FOUND');
     if (existing.orderStatus === 'CANCELLED') {
       throw new AppError(409, 'Este pedido já está cancelado.', 'ORDER_CANCELLED');
     }

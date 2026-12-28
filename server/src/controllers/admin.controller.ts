@@ -60,6 +60,11 @@ export const addImage = asyncHandler(async (req: Request, res: Response) => {
   res.status(201).json({ data: await adminCatalogService.addImage(params.id, imageBuffer(req), altText(req)) });
 });
 
+export const replaceImage = asyncHandler(async (req: Request, res: Response) => {
+  const params = imageParamsSchema.parse(req.params);
+  res.json({ data: await adminCatalogService.replaceImage(params.id, params.imageId, imageBuffer(req)) });
+});
+
 export const updateImage = asyncHandler(async (req: Request, res: Response) => {
   const params = imageParamsSchema.parse(req.params);
   const body = imageAltSchema.parse(req.body);

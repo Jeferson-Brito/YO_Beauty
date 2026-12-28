@@ -48,6 +48,7 @@ export function BannersPage() {
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState('');
   const [saved, setSaved] = useState('');
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (creating || draft.id || !banners.data?.data[0]) return;
@@ -91,6 +92,8 @@ export function BannersPage() {
   }
 
   async function save() {
+    if (saving) return;
+    setSaving(true);
     setError('');
     setSaved('');
     const body = {
@@ -116,6 +119,8 @@ export function BannersPage() {
       await refresh();
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : 'Não foi possível salvar.');
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -141,7 +146,7 @@ export function BannersPage() {
         hint="O principal é o destaque do topo. Os outros dois ficam na faixa de kits e lançamentos."
         action={<button type="button" className="btn-cart w-auto shrink-0 px-6" onClick={() => { setCreating(true); setDraft(empty); setError(''); setSaved(''); }}>Novo banner</button>}
       />
-      {banners.isError ? <Notice>Não foi possível carregar os banners.</Notice> : null}
+      {banners.isError ? <div className="mb-4"><Notice>Não foi possível carregar os banners.</Notice><button type="button" className="admin-secondary-button mt-2" onClick={() => void banners.refetch()}>Tentar novamente</button></div> : null}
       <div className="admin-tabs mb-5 flex flex-wrap gap-2">
         {list.map((banner) => {
           const current = !creating && draft.id === banner.id;
@@ -168,7 +173,7 @@ export function BannersPage() {
             <div className="flex items-center gap-4">
               {draft.id ? <button type="button" className="text-sm text-magenta-700" onClick={() => void remove()}>Excluir</button> : null}
               {creating ? <button type="button" className="text-sm text-ink-500" onClick={() => { setCreating(false); setDraft(empty); }}>Cancelar</button> : null}
-              <button type="button" className="btn-cart w-auto shrink-0 px-6" onClick={() => void save()}>Salvar</button>
+              <button type="button" className="btn-cart w-auto shrink-0 px-6 disabled:opacity-60" disabled={saving} onClick={() => void save()}>{saving ? 'Salvando…' : 'Salvar'}</button>
             </div>
           </div>
           <label className="mb-4 block cursor-pointer overflow-hidden rounded-[1.5rem] border border-dashed border-blush-200 bg-blush-50">

@@ -52,7 +52,7 @@ export function ProductListPage() {
         </Select>
         <button type="submit" className="btn-cart w-auto shrink-0 px-6 sm:w-32">Buscar</button>
       </form>
-      {products.isError ? <Notice>Não foi possível carregar os produtos.</Notice> : null}
+      {products.isError ? <div className="mb-4"><Notice>Não foi possível carregar os produtos. Confira sua conexão e tente novamente.</Notice><button type="button" className="admin-secondary-button mt-2" onClick={() => void products.refetch()}>Tentar novamente</button></div> : null}
       <div className="overflow-hidden rounded-[1.75rem] border border-blush-200 bg-white shadow-sm">
         <div className="hidden grid-cols-[minmax(0,1fr)_8rem_8rem_7rem] gap-4 border-b border-blush-100 px-4 py-3 text-[11px] tracking-[0.14em] text-ink-500 uppercase sm:grid">
           <span>Produto</span>
@@ -152,25 +152,18 @@ export function ProductFormPage() {
     queryFn: () => apiGet<DataResponse<AdminProduct>>(`/api/admin/products/${id}`),
   });
   if (id && product.isLoading) return <p>Carregando produto...</p>;
-  if (id && product.isError) return <Notice>Produto não encontrado.</Notice>;
+  if (id && product.isError) return <div><Notice>{product.error instanceof ApiError && product.error.status === 404 ? 'Produto não encontrado.' : 'Não foi possível carregar o produto. Confira sua conexão e tente novamente.'}</Notice><button type="button" className="admin-secondary-button mt-2" onClick={() => void product.refetch()}>Tentar novamente</button></div>;
   return <ProductForm key={id ?? 'novo'} product={product.data?.data} photoError={photoError} />;
 }
 
 async function uploadCover(productId: string, file: File, existing: AdminImage[]) {
-  let images = existing;
-  while (images.length >= 8) {
-    const last = images[images.length - 1];
-    await apiSend(`/api/admin/products/${productId}/images/${last.id}`, 'DELETE');
-    images = images.slice(0, -1);
+  if (existing[0]) {
+    await apiUpload<DataResponse<AdminImage>>(`/api/admin/products/${productId}/images/${existing[0].id}`, file, { altText: existing[0].altText ?? '' });
+    return;
   }
   const uploaded = await apiUpload<DataResponse<AdminImage>>(`/api/admin/products/${productId}/images`, file);
-  if (images.length > 0) {
-    await apiSend(`/api/admin/products/${productId}/images/reorder`, 'PATCH', {
-      imageIds: [uploaded.data.id, ...images.map((image) => image.id)],
-    });
-    for (const image of images) {
-      await apiSend(`/api/admin/products/${productId}/images/${image.id}`, 'DELETE');
-    }
+  if (uploaded.data.sortOrder !== 0) {
+    await apiSend(`/api/admin/products/${productId}/images/reorder`, 'PATCH', { imageIds: [uploaded.data.id] });
   }
 }
 

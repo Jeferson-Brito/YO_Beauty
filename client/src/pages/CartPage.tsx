@@ -171,13 +171,20 @@ export function CartPage() {
               <span className="text-xl font-semibold text-price">{formatBRL(total)}</span>
             </p>
             {quoted && !quoted.ready ? <p className="mt-3 text-sm text-magenta-700">Ajuste as quantidades para continuar.</p> : null}
-            <Link
-              to="/checkout"
-              className={`btn-cart mt-4 ${quoted && !quoted.ready ? 'pointer-events-none opacity-40' : ''}`}
-              aria-disabled={quoted ? !quoted.ready : undefined}
-            >
-              Finalizar compra
-            </Link>
+            {quote.isError && (
+              <button type="button" className="text-link mt-3 text-sm" onClick={() => quote.refetch()}>
+                Não foi possível confirmar os preços. Tentar novamente
+              </button>
+            )}
+            {quoted?.ready && !quote.isError ? (
+              <Link to="/checkout" className="btn-cart mt-4">
+                Finalizar compra
+              </Link>
+            ) : (
+              <button type="button" disabled className="btn-cart mt-4">
+                {quote.isPending ? 'Conferindo produtos…' : 'Finalizar compra'}
+              </button>
+            )}
           </aside>
         </div>
       )}

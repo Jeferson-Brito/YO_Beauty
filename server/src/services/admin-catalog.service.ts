@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import type { Prisma, Product, ProductStatus } from '@prisma/client';
+import type { Prisma, Product, ProductImage, ProductStatus } from '@prisma/client';
 import { prisma } from '../config/prisma';
 import { effectivePriceCents } from '../domain/pricing';
 import { AppError } from '../lib/errors';
@@ -365,6 +365,21 @@ export const adminCatalogService = {
       altText: image.altText,
       sortOrder: image.sortOrder,
     };
+  },
+
+  async replaceImage(productId: string, imageId: string, file: Buffer) {
+    const image = await prisma.productImage.findFirst({ where: { id: imageId, productId } });
+    if (!image) throw new AppError(404, 'Imagem não encontrada.', 'IMAGE_NOT_FOUND');
+    const stored = await saveImage('products', file);
+    let updated: ProductImage;
+    try {
+      updated = await prisma.productImage.update({ where: { id: imageId }, data: { imageUrl: stored.url } });
+    } catch (error) {
+      await removeStored(stored.url);
+      throw error;
+    }
+    await removeStored(image.imageUrl);
+    return { id: updated.id, imageUrl: updated.imageUrl, altText: updated.altText, sortOrder: updated.sortOrder };
   },
 
   async updateImageAlt(productId: string, imageId: string, altText: string) {

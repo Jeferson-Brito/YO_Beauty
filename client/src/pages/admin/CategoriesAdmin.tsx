@@ -50,6 +50,7 @@ export function CategoriesPage() {
   const [draft, setDraft] = useState<Draft>(empty);
   const [error, setError] = useState('');
   const [saved, setSaved] = useState('');
+  const [saving, setSaving] = useState(false);
 
   const rows = categories.data?.data ?? [];
   const selected = rows.find((category) => category.id === selectedId) ?? null;
@@ -110,6 +111,7 @@ export function CategoriesPage() {
   }
 
   async function save() {
+    if (saving) return;
     setError('');
     setSaved('');
     const sortOrder = Number(draft.sortOrder);
@@ -126,6 +128,7 @@ export function CategoriesPage() {
       showOnHome: draft.showOnHome,
       sortOrder,
     };
+    setSaving(true);
     try {
       if (draft.id) await apiSend(`/api/admin/categories/${draft.id}`, 'PATCH', body);
       else {
@@ -138,6 +141,8 @@ export function CategoriesPage() {
       await refresh();
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : 'Não foi possível salvar.');
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -165,7 +170,7 @@ export function CategoriesPage() {
         hint="Escolha uma categoria para ver os produtos dela."
         action={<button type="button" className="btn-cart w-auto shrink-0 px-6" onClick={openNew}>Nova categoria</button>}
       />
-      {categories.isError ? <Notice>Não foi possível carregar as categorias.</Notice> : null}
+      {categories.isError ? <div className="mb-4"><Notice>Não foi possível carregar as categorias.</Notice><button type="button" className="admin-secondary-button mt-2" onClick={() => void categories.refetch()}>Tentar novamente</button></div> : null}
       <div className="admin-tabs mb-5 flex flex-wrap gap-2">
         {rows.map((category) => {
           const current = !creating && category.id === selectedId;
@@ -190,7 +195,7 @@ export function CategoriesPage() {
             <div className="flex items-center gap-4">
               {draft.id ? <button type="button" className="text-sm text-magenta-700" onClick={() => void remove()}>Excluir</button> : null}
               <button type="button" className="text-sm text-ink-500" onClick={() => { setEditing(false); setCreating(false); setError(''); }}>Cancelar</button>
-              <button type="button" className="btn-cart w-auto shrink-0 px-6" onClick={() => void save()}>Salvar</button>
+              <button type="button" className="btn-cart w-auto shrink-0 px-6 disabled:opacity-60" disabled={saving} onClick={() => void save()}>{saving ? 'Salvando…' : 'Salvar'}</button>
             </div>
           </div>
           <div className="mt-4">

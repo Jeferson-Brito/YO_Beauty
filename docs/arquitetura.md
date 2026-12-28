@@ -83,7 +83,7 @@ Pedidos e visitas:
 - `POST /api/orders` e `GET /api/orders` exigem sessão
 - `POST /api/analytics/consent` e `POST /api/analytics/events` exigem consentimento e não aceitam compra vinda do navegador
 
-Carrinho e favoritos ficam no navegador. Adicionar ao carrinho exige login e guarda a intenção até a autenticação. O pedido é gravado com preço e estoque conferidos no servidor, e nasce confirmado para envio ao WhatsApp. Nenhuma cobrança é processada.
+Carrinho e favoritos ficam no navegador. O login é opcional até a confirmação da compra. Para pedidos sem conta, o servidor guarda o hash de um identificador aleatório. O navegador recebe esse identificador em um cookie HttpOnly com validade de 365 dias, renovado a cada compra como visitante. Limpar o cookie remove o acesso ao histórico de visitante. Ao entrar, o cliente vê os pedidos da conta. O pedido é gravado com preço e estoque conferidos no servidor, e nasce confirmado para envio ao WhatsApp. Nenhuma cobrança é processada.
 
 O card público informa `in_stock`, `low_stock` ou `out_of_stock`. O detalhe e a cotação retornam a quantidade disponível para limitar os seletores do carrinho.
 
@@ -92,7 +92,7 @@ O card público informa `in_stock`, `low_stock` ou `out_of_stock`. O detalhe e a
 1. Fundação. Esta etapa.
 2. Vitrine fiel à referência, em desktop e depois em telas menores.
 3. Painel: produtos, categorias, seções, banners, configurações e autorização completa.
-4. Carrinho de visitante, login no checkout e pedido confirmado, com estoque validado no servidor.
+4. Carrinho de visitante, login opcional no checkout e pedido confirmado, com estoque validado no servidor.
 5. Analytics anônimo, com consentimento, sessão de 30 minutos e deduplicação. Entregue.
 6. Dashboard com os indicadores, gráficos, fidelização e exportação CSV. Entregue.
 7. Testes, revisão de segurança e documentação de publicação. Entregue.
