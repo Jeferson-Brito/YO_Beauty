@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { ArrowRight, Heart, MessageCircle, Package, CreditCard, Sparkles } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ProductCard } from '../components/catalog/ProductCard';
-import { BrandArt } from '../components/visuals/BrandArt';
 import { useHome } from '../context/ShopContext';
 import type { StoreBanner } from '../types/catalog';
 
@@ -112,14 +111,17 @@ export function HomePage() {
 }
 
 function CategoryImage({ category }: { category: import('../types/catalog').CategoryCard }) {
-  const src = category.imageUrl;
+  const [failed, setFailed] = useState<string[]>([]);
+  const src = [category.imageUrl, ...(category.productImageUrls ?? [])]
+    .find(url => url && !failed.includes(url));
   return <div className="category-portrait">
-    {src ? <BrandArt label={category.name} imageUrl={src} alt="" /> : <b aria-hidden>{category.name.slice(0,1)}</b>}
+    {src ? <img src={src} alt="" loading="lazy" className="size-full object-cover"
+      onError={() => setFailed(previous => [...previous, src])} /> : <b aria-hidden>{category.name.slice(0,1)}</b>}
     <span>Explorar</span>
   </div>;
 }
 
-function Hero({ banner }: { banner?: StoreBanner }) {
+export function Hero({ banner }: { banner?: StoreBanner }) {
   const background = banner?.imageUrl;
   return (
     <section className="store-wrap pt-3 sm:pt-5">
@@ -148,7 +150,7 @@ function Hero({ banner }: { banner?: StoreBanner }) {
   );
 }
 
-function PromoBanner({ banner, align }: { banner: StoreBanner; align: 'left' | 'right' }) {
+export function PromoBanner({ banner, align }: { banner: StoreBanner; align: 'left' | 'right' }) {
   const photo = banner.imageUrl;
   const imageOnRight = align === 'left';
   return (
