@@ -121,16 +121,16 @@ export function AdminLayout() {
             <div><p className="admin-nav-heading">Visão geral</p><div className="space-y-1"><SideLink link={indicatorsLink} onNavigate={() => setMenuOpen(false)} /><SideLink link={ordersLink} onNavigate={() => setMenuOpen(false)} /></div></div>
             {groups.map(group => <div key={group.label}><p className="admin-nav-heading">{group.label}</p><div className="space-y-1">{group.links.map(link => <SideLink key={link.to} link={link} onNavigate={() => setMenuOpen(false)} />)}</div></div>)}
           </nav>
-          <div className="mx-4 mb-5 border-t border-white/10 pt-5"><div className="flex items-center gap-3 px-2"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-gold-300 text-sm font-semibold text-magenta-900">{initial}</span><div className="min-w-0"><p className="truncate text-xs font-semibold text-white">{user.name}</p><p className="mt-1 text-[10px] text-white/45">Administração</p></div></div></div>
+          <div className="mx-4 mb-5 border-t border-white/10 pt-5"><div className="flex items-center gap-3 px-2"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gold-300 text-sm font-semibold text-magenta-900">{initial}</span><div className="min-w-0"><p className="truncate text-xs font-semibold text-white">{user.name}</p><p className="mt-1 text-[10px] text-white/45">Administração</p></div></div></div>
         </aside>
         <div className="min-w-0">
           <header className={`admin-topbar sticky top-0 z-20 flex min-h-20 items-center justify-between gap-3 px-4 sm:px-7 lg:px-9 ${scrolled ? 'is-compact' : ''}`}>
             <div className="flex min-w-0 items-center gap-3">
-              <button ref={menuTrigger} type="button" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-blush-200 bg-white lg:hidden" aria-label="Abrir menu do painel" aria-controls="admin-navigation" aria-expanded={menuOpen} onClick={() => setMenuOpen(open => !open)}><Menu size={19} /></button>
-              <div className="min-w-0"><p className="hidden text-[10px] tracking-[.12em] text-ink-500 uppercase sm:block">Seu espaço de gestão</p><p className="mt-1 flex items-center gap-2 truncate text-sm font-medium"><span className="hidden text-ink-500 sm:inline">Painel</span><ChevronRight size={13} className="hidden text-ink-500 sm:block" />{current?.label ?? 'Loja'}</p></div>
+              <button ref={menuTrigger} type="button" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-blush-200 bg-white lg:hidden" aria-label="Abrir menu do painel" aria-controls="admin-navigation" aria-expanded={menuOpen} onClick={() => setMenuOpen(open => !open)}><Menu size={19} /></button>
+              <div className="min-w-0"><p className="hidden text-[10px] tracking-[.12em] text-ink-500 uppercase sm:block">Seu espaço de gestão</p><p className="mt-1 flex items-center gap-2 text-sm font-medium [overflow-wrap:anywhere]"><span className="hidden text-ink-500 sm:inline">Painel</span><ChevronRight size={13} className="hidden text-ink-500 sm:block" />{current?.label ?? 'Loja'}</p></div>
             </div>
             <div className="flex shrink-0 items-center gap-2">
-              <a href="/" className="admin-view-store"><Store size={16} /><span className="hidden sm:inline">Ver loja</span><ArrowUpRight size={14} /></a>
+              <a href="/" aria-label="Ver loja" className="admin-view-store"><Store size={16} /><span className="hidden sm:inline">Ver loja</span><ArrowUpRight size={14} className="hidden sm:block" /></a>
               <button type="button" className="admin-exit" aria-label="Sair do painel" onClick={async () => {
                 try { await logout(); navigate('/admin/entrar'); } catch { setExitError('Não foi possível sair. Tente novamente.'); }
               }}><LogOut size={17} /><span className="hidden sm:inline">Sair</span></button>

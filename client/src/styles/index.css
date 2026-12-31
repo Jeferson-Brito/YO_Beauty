@@ -540,3 +540,26 @@
   .brand-loader-crown-jewel, .brand-loader-y, .brand-loader-o, .brand-loader-beauty, .brand-loader-tagline { opacity: 1; animation: none; }
   .brand-loader-ring-glint, .brand-loader-sparkle, .brand-loader-dust, .brand-loader, .brand-loader-mark, .brand-loader-screen::before { animation: none; opacity: 1; }
 }
+
+/* Keep fields readable on phones and tablets. */
+@media (max-width: 1024px), (pointer: coarse) {
+  body :is(input:not([type="file"], [type="radio"], [type="checkbox"]), textarea, select):not(.sr-only) {
+    font-size: 16px;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .admin-shell main button:not(.sr-only, [role='switch']),
+  .admin-shell .admin-secondary-button,
+  .admin-topbar :is(.admin-view-store, .admin-exit) {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .admin-shell .btn-cart, .admin-shell .admin-secondary-button,
+  .admin-shell .admin-tabs > button, .admin-field > span:first-child {
+    font-size: 13px;
+  }
+}
+@media (max-width: 639px) {
+  .admin-topbar :is(.admin-view-store, .admin-exit) { padding: 0; }
+  .admin-topbar, .admin-topbar > div { gap: 8px; }
+}

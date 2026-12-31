@@ -38,7 +38,7 @@ export function HomePage() {
         <nav aria-label="Comprar por categoria" className="store-wrap pt-7 sm:pt-10">
           <div className="mb-5 flex items-center justify-between gap-3">
             <div><h2 className="type-section">Navegue por categorias</h2><p className="section-intro">Encontre o que combina com sua rotina de beleza.</p></div>
-            <Link to="/produtos" className="text-link inline-flex items-center gap-2 text-sm font-semibold">
+            <Link to="/produtos" className="text-link inline-flex min-h-11 items-center gap-2 text-sm font-semibold">
               Ver produtos <ArrowRight size={16} aria-hidden />
             </Link>
           </div>
@@ -62,7 +62,7 @@ export function HomePage() {
               <div className="collection-tabs">{collections.map(entry => (
                 <button key={entry.label} type="button" aria-pressed={active.label === entry.label} onClick={() => setFilter(entry.label)}>{entry.label}</button>
               ))}</div>
-              <Link to={active.url} className="text-link inline-flex items-center gap-2 text-sm">Ver tudo <ArrowRight size={15} /></Link>
+              <Link to={active.url} className="text-link inline-flex min-h-11 items-center gap-2 text-sm">Ver tudo <ArrowRight size={15} /></Link>
             </div>
           </div>
           <div className="product-grid grid grid-cols-2 items-stretch gap-4 sm:grid-cols-3 lg:grid-cols-4">
@@ -78,7 +78,7 @@ export function HomePage() {
             <h2 className="type-section">{section.title}</h2>
             <span className="mb-3 hidden h-px flex-1 bg-blush-200 sm:block" />
             {section.buttonUrl ? (
-              <Link to={section.buttonUrl} className="text-link text-xs font-semibold tracking-[0.16em] uppercase sm:mb-2">
+              <Link to={section.buttonUrl} className="text-link inline-flex min-h-11 items-center text-xs font-semibold tracking-[0.16em] uppercase sm:mb-2">
                 {section.buttonText || 'Ver todos'}
               </Link>
             ) : null}

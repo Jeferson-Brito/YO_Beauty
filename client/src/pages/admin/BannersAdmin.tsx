@@ -56,7 +56,7 @@ function BannerPreview({ draft, list }: { draft: Draft; list: AdminBanner[] }) {
   const right = slot('promo-right');
   return <div className="rounded-2xl border border-blush-200 bg-white p-3">
     <p className="mb-2 text-sm font-semibold">Prévia da página inicial</p>
-    <div ref={frame} className="overflow-hidden rounded-xl bg-blush-50" data-theme={theme}>
+    <div ref={frame} className="[contain:inline-size] overflow-hidden rounded-xl bg-blush-50" data-theme={theme}>
       <div inert className="boutique theme-preview" style={{ zoom: scale, width: 1200, padding: 20 }}>
         <div className="mb-4 flex items-center justify-between rounded-xl bg-white px-7 py-3">
           <img src="/brand/logo-horizontal.png" alt="" width="145" />
@@ -260,7 +260,7 @@ export function BannersPage() {
               <h2 className="admin-editor-title">{draft.title.trim() || 'Novo banner'}</h2>
               <p className="mt-1 text-sm text-ink-500">{positions[draft.position] ?? 'Posição'}</p>
             </div>
-            <div className="flex items-center gap-4">
+            <div className="flex flex-wrap items-center gap-4">
               {draft.id ? <button type="button" className="text-sm text-magenta-700" onClick={() => void remove()}>Excluir</button> : null}
               {creating ? <button type="button" className="text-sm text-ink-500" onClick={() => { setCreating(false); setFile(null); setDraft(empty); }}>Cancelar</button> : null}
               <button type="button" className="btn-cart w-auto shrink-0 px-6 disabled:opacity-60" disabled={saving} onClick={() => void save()}>{saving ? 'Salvando…' : 'Salvar'}</button>
@@ -268,8 +268,8 @@ export function BannersPage() {
           </div>
           {error && <div role="alert" className="mb-4"><Notice>{error}</Notice></div>}
           {saved && <p role="status" className="mb-4 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900">{saved}</p>}
-          <div className="grid items-start gap-5 lg:grid-cols-2">
-          <div className="space-y-4">
+          <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
+          <div className="min-w-0 space-y-4">
             <Field label="Onde vai aparecer?">
               <Select value={draft.position} onChange={event => setDraft({ ...draft, position: event.target.value })}>
                 {Object.entries(positions).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
@@ -299,7 +299,7 @@ export function BannersPage() {
           </div>
           <BannerPreview draft={{ ...draft, imageUrl: image }} list={list} />
           </div>
-          <div className="mt-5 grid gap-4 md:grid-cols-2">
+          <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2">
             <Field label={draft.position === 'hero' ? 'Nome do banner no painel' : 'Título'}>
               <TextInput value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} />
             </Field>

@@ -80,7 +80,7 @@ export function CartPage() {
 
   return (
     <main className="store-wrap shopping-bag py-7 sm:py-10">
-      <Link to="/produtos" className="text-link inline-flex items-center gap-2 text-sm"><ArrowLeft size={16} />Continuar comprando</Link>
+      <Link to="/produtos" className="text-link inline-flex min-h-11 items-center gap-2 text-sm"><ArrowLeft size={16} />Continuar comprando</Link>
       <div className="bag-heading">
         <h1 className="type-title">Meu carrinho <small>{itemCountLabel(pieces)}</small></h1>
         {pieces > 0 && <ol aria-label="Etapas da compra">

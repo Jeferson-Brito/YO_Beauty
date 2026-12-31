@@ -263,7 +263,7 @@ export function ProductPage() {
         <span className="min-w-0 truncate text-ink-700">{item.name}</span>
       </nav>
 
-      <section className="mt-6 grid items-start gap-8 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
+      <section className="mt-6 grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
         <div>
           <div className="mx-auto w-full max-w-md overflow-hidden rounded-[28px] border border-blush-200 bg-blush-50 lg:max-w-none">
             <div className="aspect-square">
@@ -275,7 +275,7 @@ export function ProductPage() {
             </div>
           </div>
           {photos.length > 1 || (photos.length && optionPhoto) ? (
-            <div className="mt-3 flex gap-2 overflow-x-auto">
+            <div className="mx-auto mt-3 flex max-w-md justify-center gap-2 lg:max-w-none">
               {photos.map((photo, index) => (
                 <button
                   key={photo.id}
@@ -283,7 +283,7 @@ export function ProductPage() {
                   aria-label={`Ver foto ${index + 1} de ${item.name}`}
                   aria-pressed={index === photoIndex}
                   onClick={() => setPhotoIndex(index)}
-                  className={`h-16 w-16 shrink-0 overflow-hidden rounded-2xl border bg-blush-50 transition hover:border-magenta-400 ${index === photoIndex ? 'border-magenta-600' : 'border-blush-200'}`}
+                  className={`aspect-square w-16 min-w-0 overflow-hidden rounded-2xl border bg-blush-50 transition hover:border-magenta-400 ${index === photoIndex ? 'border-magenta-600' : 'border-blush-200'}`}
                 >
                   <BrandArt slug={category?.slug} label={item.name} imageUrl={photo.imageUrl} alt="" fit="contain" />
                 </button>

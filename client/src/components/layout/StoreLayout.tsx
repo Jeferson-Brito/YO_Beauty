@@ -193,7 +193,7 @@ function SiteHeader({ categories }: { categories: { name: string; slug: string }
         <form id="header-search" ref={formRef} onSubmit={search} className={`header-search relative col-span-3 lg:col-span-1 lg:col-start-1 ${suggestOpen ? 'z-20' : ''} ${searchExpanded ? 'search-expanded' : ''}`}>
           <label className="relative block">
             <span className="sr-only">Buscar produtos</span>
-            <button type="submit" className="absolute top-1/2 left-3 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full text-ink-500 transition hover:text-magenta-600" aria-label="Pesquisar">
+            <button type="submit" className="absolute top-1/2 left-0 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full text-ink-500 transition hover:text-magenta-600" aria-label="Pesquisar">
               <Search size={16} />
             </button>
             <input

@@ -51,7 +51,7 @@ export async function savePhotos(id: string, previous: AdminImage[], photos: Pho
 
 const accept = 'image/jpeg,image/png,image/webp,image/gif';
 const empty = () => ({ name: '', imageUrl: null });
-const link = 'cursor-pointer text-xs font-semibold text-magenta-700 hover:underline';
+const link = 'min-h-11 content-center cursor-pointer text-xs font-semibold text-magenta-700 hover:underline';
 const field = 'min-w-0 rounded-xl border border-blush-200 bg-white px-3 py-2 text-sm';
 
 export function ProductMedia({ value, change, busy }: { value: Media; change: (value: Media) => void; busy: boolean }) {
