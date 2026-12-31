@@ -1,3 +1,4 @@
+import { storeTheme } from '../schemas/admin.schema';
 import type { Request, Response } from 'express';
 import { asyncHandler } from '../lib/async-handler';
 import { AppError } from '../lib/errors';
@@ -53,6 +54,10 @@ export const updateProduct = asyncHandler(async (req: Request, res: Response) =>
 export const listChanges = asyncHandler(async (req: Request, res: Response) => {
   const params = idSchema.parse(req.params);
   res.json({ data: await adminCatalogService.changes(params.id) });
+});
+
+export const variantImage = asyncHandler(async (req: Request, res: Response) => {
+  res.status(201).json({ data: await adminCatalogService.variantImage(imageBuffer(req)) });
 });
 
 export const addImage = asyncHandler(async (req: Request, res: Response) => {
@@ -176,6 +181,10 @@ export const removePage = asyncHandler(async (req: Request, res: Response) => {
 
 export const getSettings = asyncHandler(async (_req: Request, res: Response) => {
   res.json({ data: await adminCatalogService.settings() });
+});
+
+export const updateTheme = asyncHandler(async (req: Request, res: Response) => {
+  res.json({ data: await adminCatalogService.updateTheme(storeTheme.parse(req.body.theme)) });
 });
 
 export const updateSettings = asyncHandler(async (req: Request, res: Response) => {

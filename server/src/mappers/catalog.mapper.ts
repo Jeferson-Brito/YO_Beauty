@@ -23,6 +23,7 @@ export function toProductCard(product: ProductCardRecord, lowStockThreshold: num
   const cover = product.images[0] ?? null;
   return {
     id: product.id,
+    variants: product.variants,
     name: product.name,
     slug: product.slug,
     shortDescription: product.shortDescription,
@@ -87,6 +88,7 @@ export function toBanner(banner: StoreBanner) {
 
 export function toPublicSettings(settings: StoreSettings) {
   return {
+    theme: settings.theme,
     storeName: settings.storeName,
     tagline: settings.tagline,
     logoUrl: settings.logoUrl,

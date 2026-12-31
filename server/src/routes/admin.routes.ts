@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import {
+  variantImage,
   addImage,
   createBanner,
   createCategory,
@@ -27,6 +28,7 @@ import {
   updatePage,
   updateProduct,
   updateSection,
+  updateTheme,
   updateSettings,
   uploadBannerImage,
   uploadCategoryImage,
@@ -51,6 +53,7 @@ adminRoutes.post('/products', createProduct);
 adminRoutes.get('/products/:id', getProduct);
 adminRoutes.patch('/products/:id', updateProduct);
 adminRoutes.get('/products/:id/changes', listChanges);
+adminRoutes.post('/variant-images', uploadImage, variantImage);
 adminRoutes.post('/products/:id/images', uploadImage, addImage);
 adminRoutes.patch('/products/:id/images/reorder', reorderImages);
 adminRoutes.put('/products/:id/images/:imageId', uploadImage, replaceImage);
@@ -87,5 +90,6 @@ adminRoutes.get('/orders/:id', getAdminOrder);
 adminRoutes.post('/orders/:id/cancel', cancelAdminOrder);
 
 adminRoutes.get('/settings', getSettings);
+adminRoutes.patch('/settings/theme', updateTheme);
 adminRoutes.patch('/settings', updateSettings);
 adminRoutes.post('/settings/logo', uploadImage, uploadLogo);

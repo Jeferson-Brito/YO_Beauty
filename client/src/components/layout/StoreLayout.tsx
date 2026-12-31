@@ -26,6 +26,10 @@ export function StoreLayout() {
   const [consentVersion, setConsentVersion] = useState(0);
   const loadedStore = home.data?.data.store;
   useEffect(() => {
+    document.documentElement.dataset.theme = loadedStore?.theme ?? 'rosa';
+    return () => { delete document.documentElement.dataset.theme; };
+  }, [loadedStore?.theme]);
+  useEffect(() => {
     if (!loadedStore) return;
     configureAnalytics(loadedStore);
     track('page_view', { path: location.pathname });
@@ -48,7 +52,10 @@ export function StoreLayout() {
 
   const { store, menuCategories } = home.data.data;
   return (
-    <div className="flex min-h-screen flex-col bg-white">
+    <div className="storefront flex min-h-screen flex-col bg-blush-50">
+      <div className="announcement">
+        {[store.freeShippingMessage, store.installmentMessage, store.supportBarMessage].filter(Boolean).map(message => <span key={message}>{message}</span>)}
+      </div>
       <div className="sticky top-0 z-30 shadow-sm" style={{ overflowAnchor: 'none' }}>
         <SiteHeader categories={menuCategories} />
       </div>
@@ -77,7 +84,7 @@ export function StoreLayout() {
 function SiteHeader({ categories }: { categories: { name: string; slug: string }[] }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const { cartCount, user } = useShop();
+  const { cartCount, cart, favorites, user } = useShop();
   const [term, setTerm] = useState('');
   const [debounced, setDebounced] = useState('');
   const [suggestOpen, setSuggestOpen] = useState(false);
@@ -206,10 +213,14 @@ function SiteHeader({ categories }: { categories: { name: string; slug: string }
               onKeyDown={(event) => {
                 if (event.key === 'Escape') { setSuggestOpen(false); setSearchExpanded(false); }
               }}
-              placeholder="O que você procura?"
+              placeholder="O que você está procurando hoje?"
               className={`w-full rounded-full border border-blush-200 bg-blush-50 pr-4 pl-11 text-base focus:bg-white placeholder:text-ink-500 focus:border-magenta-400 lg:max-w-xs ${compact ? 'py-2' : 'py-2.5'}`}
             />
           </label>
+          {!term && !compact && <div className="search-shortcuts">
+            <Link to="/ofertas">Promoções</Link>
+            <Link to="/lancamentos">Novidades</Link>
+          </div>}
           {suggestOpen && query.length > 0 ? (
             <div id="search-suggestions" className="absolute top-full left-0 z-40 mt-2 w-[min(420px,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-blush-200 bg-white shadow-lg">
               {waiting && results.length === 0 ? <p className="px-4 py-3 text-sm text-ink-500">Buscando...</p> : null}
@@ -256,14 +267,14 @@ function SiteHeader({ categories }: { categories: { name: string; slug: string }
           </Link>
           <Link to="/favoritos" aria-label="Favoritos" className="hidden text-center transition hover:text-magenta-600 sm:block">
             <Heart className="mx-auto" size={22} />
-            <span className={compact ? 'sr-only' : 'mt-1 block text-[11px]'}>Favoritos</span>
+            <span className={compact ? 'sr-only' : 'mt-1 block text-[11px]'}>Favoritos ({favorites.length})</span>
           </Link>
           <Link to="/carrinho" aria-label={`Meu carrinho, ${cartCount} ${cartCount === 1 ? 'item' : 'itens'}`} className="relative text-center transition hover:text-magenta-600">
             <ShoppingBag className="mx-auto" size={22} />
             <span className="absolute -top-2 right-0 grid h-5 min-w-5 translate-x-1/3 place-items-center rounded-full bg-magenta-500 px-1 text-[10px] font-semibold text-white">
               {cartCount}
             </span>
-            <span className={compact ? 'sr-only' : 'mt-1 hidden text-[11px] sm:block'}>Meu carrinho</span>
+            <span className={compact ? 'sr-only' : 'mt-1 hidden text-[11px] sm:block'}>Carrinho · {formatBRL(cart.reduce((sum, item) => sum + item.quantity * item.unitPriceCents, 0))}</span>
           </Link>
         </div>
       </div>
@@ -275,9 +286,10 @@ function SiteHeader({ categories }: { categories: { name: string; slug: string }
         </nav>
       )}
       <nav className={`header-categories store-wrap hidden items-start justify-center lg:flex ${compact ? 'gap-x-6 gap-y-2 pb-2' : 'gap-x-6 gap-y-3 pb-4'}`} aria-label="Categorias">
-        <NavLink to="/" end className="nav-link inline-flex h-5 items-center leading-none">
-          Início
-        </NavLink>
+        <NavLink to="/lancamentos" className="nav-link inline-flex h-5 items-center gap-2">Novidades <Sparkles size={14} className="text-gold-700" /></NavLink>
+        {categoryLinks.filter(category => category.name.length < 14).slice(0, 3).map(category => (
+          <NavLink key={category.slug} className="nav-link inline-flex h-5 items-center capitalize" to={'/categoria/' + category.slug}>{category.name.toLocaleLowerCase('pt-BR')}</NavLink>
+        ))}
         <NavLink to="/pedidos" className="nav-link inline-flex h-5 items-center">Meus pedidos</NavLink>
         <NavLink to="/produtos" className="nav-link inline-flex h-5 items-center">Todos os produtos</NavLink>
         <div
@@ -308,9 +320,7 @@ function SiteHeader({ categories }: { categories: { name: string; slug: string }
             </ul>
           </div>
         </div>
-        <NavLink to="/lancamentos" className="nav-link inline-flex h-5 items-center leading-none">
-          Lançamentos
-        </NavLink>
+
         <NavLink to="/ofertas" className="nav-link inline-flex h-5 items-center leading-none">
           Ofertas
         </NavLink>

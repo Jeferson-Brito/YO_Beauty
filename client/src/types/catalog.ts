@@ -19,6 +19,7 @@ export type Benefit = {
 };
 
 export type StoreSettings = {
+  theme: string;
   storeName: string;
   tagline: string;
   logoUrl: string | null;
@@ -52,7 +53,10 @@ export type CategoryCard = {
   productImageUrls?: string[];
 };
 
+export type Variant = { name: string; options: { name: string; imageUrl: string | null }[] };
 export type ProductCard = {
+  reviewSummary: ReviewSummary;
+  variants: Variant[];
   id: string;
   name: string;
   slug: string;

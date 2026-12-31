@@ -8,16 +8,16 @@ import type { DataResponse, ProductReviews as ReviewsPayload } from '../../types
 
 const dateFormat = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'medium' });
 
-function StarRow({ value, label }: { value: number; label: string }) {
+export function StarRow({ value, label, size = 18 }: { value: number; label: string; size?: number }) {
   return (
     <span className="inline-flex items-center gap-0.5" role="img" aria-label={label}>
       {[1, 2, 3, 4, 5].map((star) => {
         const amount = Math.max(0, Math.min(1, value - (star - 1)));
         return (
-          <span key={star} className="relative inline-block h-[18px] w-[18px]">
-            <Star size={18} className="text-blush-200" fill="currentColor" />
+          <span key={star} className="relative inline-block" style={{ width: size, height: size }}>
+            <Star size={size} className="text-blush-200" fill="currentColor" />
             <span className="absolute inset-y-0 left-0 overflow-hidden" style={{ width: `${amount * 100}%` }}>
-              <Star size={18} className="absolute top-0 left-0 text-gold-500" fill="currentColor" />
+              <Star size={size} className="absolute top-0 left-0 text-gold-500" fill="currentColor" />
             </span>
           </span>
         );
@@ -93,11 +93,17 @@ export function ProductReviews({ slug }: { slug: string }) {
     setComment(payload?.mine?.comment ?? '');
   }, [payload?.mine?.rating, payload?.mine?.comment]);
 
+  function refreshRatings() {
+    return Promise.all([['reviews', slug], ['home'], ['products'], ['category'], ['product', slug]].map(
+      queryKey => queryClient.invalidateQueries({ queryKey }),
+    ));
+  }
+
   const save = useMutation({
     mutationFn: () => apiSend(`/api/products/${slug}/reviews`, 'POST', { rating, comment: comment.trim() }),
     onSuccess: async () => {
       setError('');
-      await queryClient.invalidateQueries({ queryKey: ['reviews', slug] });
+      await refreshRatings();
     },
     onError: (caught) => {
       setError(caught instanceof ApiError ? caught.message : 'Não foi possível publicar a avaliação.');
@@ -109,7 +115,7 @@ export function ProductReviews({ slug }: { slug: string }) {
     onSuccess: async () => {
       setRating(0);
       setComment('');
-      await queryClient.invalidateQueries({ queryKey: ['reviews', slug] });
+      await refreshRatings();
     },
   });
 

@@ -1,3 +1,4 @@
+import { StarRow } from './ProductReviews';
 import { Check, Heart, ShoppingBag } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -9,6 +10,7 @@ import { formatBRL } from '../../utils/money';
 export function ProductCard({ product }: { product: ProductCardData }) {
   const { addToCart, isFavorite, toggleFavorite } = useShop();
   const [notice, setNotice] = useState('');
+  const { average, count } = product.reviewSummary ?? { average: null, count: 0 };
   const onSale = product.salePriceCents != null && product.salePriceCents < product.priceCents;
   const discount = onSale ? Math.floor((product.priceCents - product.effectivePriceCents) * 100 / product.priceCents) : 0;
   const category = product.categories.find((item) => item.isPrimary) ?? product.categories[0];
@@ -44,6 +46,10 @@ export function ProductCard({ product }: { product: ProductCardData }) {
       <h3 className="mt-1 line-clamp-2 min-h-10 text-sm leading-5 font-semibold text-ink-900 sm:text-base sm:leading-5">
         <Link to={`/produto/${product.slug}`} className="transition group-hover:text-magenta-600">{product.name}</Link>
       </h3>
+      <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-ink-500">
+        <StarRow value={average ?? 0} size={14} label={average == null ? 'Sem nota' : 'Nota ' + average.toLocaleString('pt-BR') + ' de 5'} />
+        <span>({count.toLocaleString('pt-BR')} {count === 1 ? 'avaliação' : 'avaliações'})</span>
+      </div>
       <p className="mt-2 min-h-4 text-xs text-ink-500 line-through">{onSale ? formatBRL(product.priceCents) : ''}</p>
       <p className="mb-1 text-lg font-bold tracking-tight text-price sm:text-xl">{formatBRL(product.effectivePriceCents)}</p>
       {onSale && discount > 0 ? (
@@ -51,7 +57,9 @@ export function ProductCard({ product }: { product: ProductCardData }) {
       ) : (
         <p className="mb-3 text-xs text-ink-500">{product.inStock ? 'Disponível para compra' : 'Indisponível no momento'}</p>
       )}
-      <button
+      {product.inStock && product.variants?.length ? (
+        <Link to={`/produto/${product.slug}`} className="product-add btn-cart mt-auto text-center">Escolher opções</Link>
+      ) : <button
         type="button"
         className="product-add mt-auto inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-magenta-700 px-2 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-45"
         aria-label={(notice || (product.inStock ? "Adicionar ao carrinho" : "Sem estoque")) + ": " + product.name}
@@ -60,8 +68,8 @@ export function ProductCard({ product }: { product: ProductCardData }) {
         aria-live="polite"
       >
         {product.inStock ? notice ? <Check size={14} aria-hidden /> : <ShoppingBag size={16} aria-hidden /> : null}
-        {notice || (product.inStock ? 'Adicionar' : 'Sem estoque')}
-      </button>
+        {notice || (product.inStock ? 'Adicionar ao carrinho' : 'Sem estoque')}
+      </button>}
     </article>
   );
 }

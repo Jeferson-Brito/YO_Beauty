@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 const itemSchema = z.object({
+  selection: z.array(z.tuple([z.string().max(48), z.string().max(48)])).max(8).optional(),
   productId: z.string().trim().min(1).max(80),
   quantity: z.number().int().min(1),
 });

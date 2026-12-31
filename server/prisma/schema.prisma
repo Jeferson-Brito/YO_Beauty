@@ -117,6 +117,7 @@ model Category {
 }
 
 model Product {
+  variants Json @default("[]")
   id                  String        @id @default(cuid())
   name                String
   slug                String        @unique
@@ -269,6 +270,7 @@ model StorePage {
 }
 
 model StoreSettings {
+  theme String @default("rosa")
   id                         String   @id
   storeName                  String
   tagline                    String   @default("")
@@ -353,6 +355,7 @@ model OrderItem {
   orderId             String
   productId           String?
   productNameSnapshot String
+  variantImageUrl     String?
   skuSnapshot         String
   unitPriceCents      Int
   quantity            Int

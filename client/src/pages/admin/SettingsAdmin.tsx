@@ -1,3 +1,4 @@
+import { ThemePicker } from './ThemePicker';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { ApiError, apiGet, apiSend } from '../../services/api';
@@ -140,11 +141,12 @@ function SettingsForm({ initial }: { initial: AdminSettings }) {
     <div className="space-y-4">
       <PageHeader
         title="Configurações"
-        hint="Textos da loja, contato, frete, pagamentos e páginas. O salvar do topo grava estes blocos juntos."
-        action={<button type="button" className="btn-cart w-auto shrink-0 px-6" onClick={() => void save()}>Salvar</button>}
+        hint="Salve aqui os dados da loja, frete e pagamentos. A cor é aplicada diretamente na prévia."
+        action={<button type="button" className="btn-cart w-auto shrink-0 px-6" onClick={() => void save()}>Salvar dados da loja</button>}
       />
       {error ? <Notice>{error}</Notice> : null}
       {saved ? <p className="text-sm text-ink-700">{saved}</p> : null}
+      <ThemePicker current={initial.theme} />
       <div className="grid items-start gap-4 xl:grid-cols-2">
         <Panel title="Loja">
           <div className="grid gap-4">

@@ -15,7 +15,9 @@ function canAccess(order: { userId: string | null; guestHash: string | null }, v
   return viewer.role === 'ADMIN' || order.userId === viewer.id;
 }
 
-type RequestedItem = { productId: string; quantity: number };
+import { variantsSchema } from '../schemas/admin.schema';
+
+type RequestedItem = { selection?: [string, string][]; productId: string; quantity: number };
 
 type AddressInput = {
   recipientName: string;
@@ -33,11 +35,28 @@ const orderInclude = {
 } satisfies Prisma.OrderInclude;
 
 function mergeItems(items: RequestedItem[]): RequestedItem[] {
-  const quantities = new Map<string, number>();
+  const merged = new Map<string, RequestedItem>();
   for (const item of items) {
-    quantities.set(item.productId, (quantities.get(item.productId) ?? 0) + item.quantity);
+    const key = JSON.stringify([item.productId, item.selection ?? []]);
+    merged.set(key, { ...item, quantity: (merged.get(key)?.quantity ?? 0) + item.quantity });
   }
-  return [...quantities.entries()].map(([productId, quantity]) => ({ productId, quantity }));
+  return [...merged.values()];
+}
+
+function selectedProduct(product: Product, item: RequestedItem) {
+  const groups = variantsSchema.parse(product.variants ?? []);
+  const choices = item.selection ?? [];
+  if (choices.length !== groups.length) return null;
+  const labels: string[] = [];
+  let imageUrl: string | null = null;
+  for (const [index, group] of groups.entries()) {
+    const [name, value] = choices[index];
+    const option = group.options.find(o => o.name === value);
+    if (name !== group.name || !option) return null;
+    labels.push(name + ': ' + option.name);
+    imageUrl ??= option.imageUrl;
+  }
+  return { name: product.name + (labels.length ? ' — ' + labels.join(' · ') : ''), imageUrl };
 }
 
 function priceOf(product: Product): number {
@@ -110,6 +129,7 @@ function toOrder(order: Prisma.OrderGetPayload<{ include: typeof orderInclude }>
       id: item.id,
       productId: item.productId,
       name: item.productNameSnapshot,
+      imageUrl: item.variantImageUrl,
       sku: item.skuSnapshot,
       unitPriceCents: item.unitPriceCents,
       quantity: item.quantity,
@@ -177,7 +197,7 @@ function attachVisuals(
         ...item,
         slug: visual?.slug ?? '',
         categorySlug: visual?.categorySlug ?? '',
-        imageUrl: visual?.imageUrl ?? null,
+        imageUrl: item.imageUrl ?? visual?.imageUrl ?? null,
       };
     }),
   };
@@ -201,11 +221,19 @@ export const orderService = {
       include: { categories: { include: { category: { select: { slug: true } } } } },
     });
     const byId = new Map(products.map((product) => [product.id, product]));
-    const lines = requested.map((item) => lineOf(byId.get(item.productId) ?? null, item));
+    const lines = requested.map(item => {
+      const product = byId.get(item.productId);
+      const others = requested.reduce((n, row) => row !== item && row.productId === item.productId ? n + row.quantity : n, 0);
+      const line = lineOf(product ? { ...product, stockQuantity: Math.max(0, product.stockQuantity - others) } : null, item);
+      const selected = product && selectedProduct(product, item);
+      const lineId = item.selection?.length ? JSON.stringify([item.productId, item.selection]) : item.productId;
+      if (product && !selected) return { ...line, lineId, purchasable: false, lineTotalCents: 0, message: 'Opções alteradas. Remova e escolha novamente no produto.' };
+      return { ...line, ...selected, lineId };
+    });
     const covers = await coversOf(lines.map((line) => line.productId));
     const withCovers = lines.map((line) => ({
       ...line,
-      imageUrl: covers.get(line.productId) ?? null,
+      imageUrl: line.imageUrl ?? covers.get(line.productId) ?? null,
       categorySlug: categorySlugOf(byId.get(line.productId)),
     }));
     const subtotalCents = withCovers.reduce((sum, line) => sum + line.lineTotalCents, 0);
@@ -238,7 +266,7 @@ export const orderService = {
     };
 
     const order = await prisma.$transaction(async (tx) => {
-      const priced: { product: Product; quantity: number; unitPriceCents: number }[] = [];
+      const priced: { variantImageUrl: string | null; product: Product; quantity: number; unitPriceCents: number }[] = [];
       for (const item of requested) {
         const reserved = await tx.product.updateMany({
           where: { id: item.productId, status: 'ACTIVE', stockQuantity: { gte: item.quantity } },
@@ -248,7 +276,9 @@ export const orderService = {
           throw new AppError(422, 'O estoque mudou. Atualize o carrinho e tente de novo.', 'STOCK_CHANGED');
         }
         const product = await tx.product.findUniqueOrThrow({ where: { id: item.productId } });
-        priced.push({ product, quantity: item.quantity, unitPriceCents: priceOf(product) });
+        const selected = selectedProduct(product, item);
+        if (!selected) throw new AppError(422, 'Escolha as opções do produto novamente.', 'INVALID_VARIANT');
+        priced.push({ variantImageUrl: selected.imageUrl, product: { ...product, name: selected.name }, quantity: item.quantity, unitPriceCents: priceOf(product) });
       }
 
       const subtotalCents = priced.reduce((sum, line) => sum + line.unitPriceCents * line.quantity, 0);
@@ -275,6 +305,7 @@ export const orderService = {
             create: priced.map((line) => ({
               productId: line.product.id,
               productNameSnapshot: line.product.name,
+              variantImageUrl: line.variantImageUrl,
               skuSnapshot: line.product.sku,
               unitPriceCents: line.unitPriceCents,
               quantity: line.quantity,

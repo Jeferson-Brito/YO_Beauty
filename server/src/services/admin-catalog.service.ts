@@ -9,7 +9,7 @@ import { contentTypeOf, detectImage, imageKey, type ImageExtension } from '../ut
 import { normalizeSearch } from '../utils/search';
 import { slugify } from '../utils/slug';
 
-const MAX_IMAGES = 8;
+const MAX_IMAGES = 5;
 const PROTECTED_PAGES = new Set(['sobre', 'privacidade', 'termos', 'contato']);
 
 const productInclude = {
@@ -45,6 +45,7 @@ async function uniqueSlug(
 function toProduct(product: ProductRecord) {
   return {
     id: product.id,
+    variants: product.variants,
     name: product.name,
     slug: product.slug,
     description: product.description,
@@ -107,6 +108,7 @@ async function generatedSku() {
 
 function productData(
   input: {
+    variants?: Prisma.InputJsonValue;
     name: string;
     slug: string;
     description: string;
@@ -122,6 +124,7 @@ function productData(
 ): Prisma.ProductCreateInput {
   const salePriceCents = input.salePriceCents ?? null;
   return {
+    variants: input.variants,
     name: input.name,
     slug: input.slug,
     description: input.description,
@@ -140,6 +143,7 @@ function productData(
 
 function changeNotes(before: Product, after: Product, categoriesChanged: boolean): string[] {
   const notes: string[] = [];
+  if (JSON.stringify(before.variants) !== JSON.stringify(after.variants)) notes.push('variações');
   if (before.name !== after.name) notes.push('nome');
   if (before.priceCents !== after.priceCents || before.salePriceCents !== after.salePriceCents) notes.push('preço');
   if (before.stockQuantity !== after.stockQuantity) notes.push('estoque');
@@ -230,6 +234,7 @@ export const adminCatalogService = {
       status: ProductStatus;
       featured: boolean;
       isNewArrival: boolean;
+      variants?: Prisma.InputJsonValue;
       categories: { categoryId: string; isPrimary: boolean }[];
     },
     actorId: string,
@@ -277,6 +282,7 @@ export const adminCatalogService = {
       status: ProductStatus;
       featured: boolean;
       isNewArrival: boolean;
+      variants?: Prisma.InputJsonValue;
       categories: { categoryId: string; isPrimary: boolean }[];
     },
     actorId: string,
@@ -345,20 +351,27 @@ export const adminCatalogService = {
     }));
   },
 
+  async variantImage(file: Buffer) {
+    return { imageUrl: (await saveImage('variants', file)).url };
+  },
+
   async addImage(productId: string, file: Buffer, altText: string) {
-    const product = await loadProduct(productId);
-    if (product.images.length >= MAX_IMAGES) {
-      throw new AppError(422, 'Este produto já tem o máximo de 8 imagens.', 'IMAGE_LIMIT');
-    }
     const stored = await saveImage('products', file);
-    const image = await prisma.productImage.create({
-      data: {
-        productId,
-        imageUrl: stored.url,
-        altText: altText.slice(0, 160),
-        sortOrder: product.images.length,
-      },
-    });
+    let image: ProductImage;
+    try {
+      image = await prisma.$transaction(async tx => {
+        const rows = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "Product" WHERE id = ${productId} FOR UPDATE`;
+        if (!rows.length) throw new AppError(404, 'Produto não encontrado.', 'PRODUCT_NOT_FOUND');
+        const count = await tx.productImage.count({ where: { productId } });
+        if (count >= MAX_IMAGES) throw new AppError(422, 'Este produto já tem o máximo de 5 imagens.', 'IMAGE_LIMIT');
+        return tx.productImage.create({
+          data: { productId, imageUrl: stored.url, altText: altText.slice(0, 160), sortOrder: count },
+        });
+      });
+    } catch (error) {
+      await removeStored(stored.url);
+      throw error;
+    }
     return {
       id: image.id,
       imageUrl: image.imageUrl,
@@ -755,6 +768,7 @@ export const adminCatalogService = {
   async settings() {
     const settings = await requireSettings();
     return {
+      theme: settings.theme,
       storeName: settings.storeName,
       tagline: settings.tagline,
       logoUrl: settings.logoUrl,
@@ -776,7 +790,12 @@ export const adminCatalogService = {
     };
   },
 
+  async updateTheme(theme: string) {
+    return prisma.storeSettings.update({ where: { id: 'default' }, data: { theme }, select: { theme: true } });
+  },
+
   async updateSettings(input: {
+    theme?: string;
     storeName: string;
     tagline: string;
     whatsappNumber: string;
@@ -799,6 +818,7 @@ export const adminCatalogService = {
     await prisma.storeSettings.update({
       where: { id: 'default' },
       data: {
+        theme: input.theme,
         storeName: input.storeName,
         tagline: input.tagline,
         whatsappNumber: input.whatsappNumber,

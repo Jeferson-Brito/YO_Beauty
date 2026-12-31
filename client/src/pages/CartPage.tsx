@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { ShoppingBag, Trash2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ShoppingBag, Trash2, Truck, MessageCircle } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { LineThumb, QuantityStepper, stockLimitMessage } from '../components/catalog/LineThumb';
@@ -12,7 +12,7 @@ import { formatBRL } from '../utils/money';
 import { readPage } from '../components/catalog/Pagination';
 
 type QuoteLine = {
-  productId: string;
+  lineId: string;
   name: string;
   slug: string;
   imageUrl?: string | null;
@@ -42,7 +42,7 @@ export function useCartQuote() {
     enabled: cart.length > 0,
     queryFn: () =>
       apiSend<DataResponse<Quote>>('/api/checkout/quote', 'POST', {
-        items: cart.map((line) => ({ productId: line.id, quantity: line.quantity })),
+        items: cart.map((line) => ({ productId: line.productId ?? line.id, selection: line.selection, quantity: line.quantity })),
       }),
   });
 }
@@ -59,7 +59,7 @@ export function CartPage() {
   const quoted = quote.data?.data;
   const photos = new Map(cart.map((line) => [line.id, line.imageUrl]));
   const lines: QuoteLine[] = quoted?.lines ?? cart.map((line) => ({
-    productId: line.id,
+    lineId: line.id,
     name: line.name,
     slug: line.slug,
     imageUrl: line.imageUrl,
@@ -79,8 +79,14 @@ export function CartPage() {
   const suggestions = cart.length > 0 ? [] : uniqueSuggestions(home.data?.data.sections ?? []);
 
   return (
-    <main className="store-wrap py-8 sm:py-10">
-      <h1 className="type-title">Meu carrinho</h1>
+    <main className="store-wrap shopping-bag py-7 sm:py-10">
+      <Link to="/produtos" className="text-link inline-flex items-center gap-2 text-sm"><ArrowLeft size={16} />Continuar comprando</Link>
+      <div className="bag-heading">
+        <h1 className="type-title">Meu carrinho <small>{itemCountLabel(pieces)}</small></h1>
+        {pieces > 0 && <ol aria-label="Etapas da compra">
+          <li aria-current="step">Carrinho</li><li>Entrega</li><li>Confirmação</li>
+        </ol>}
+      </div>
       {cart.length === 0 ? (
         <>
           <section className="mt-8 rounded-[2rem] border border-blush-200 bg-blush-50 px-6 py-12 text-center sm:px-10">
@@ -89,7 +95,7 @@ export function CartPage() {
             </span>
             <h2 className="type-product mt-5">Seu carrinho está vazio</h2>
             <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-ink-500">
-              Escolha makes, cosméticos e acessórios. A foto, a quantidade e o total aparecem aqui assim que você adicionar um produto.
+              Explore a loja e encontre seus próximos favoritos.
             </p>
             <Link to="/produtos" className="btn-cart mx-auto mt-6 max-w-xs">Ver produtos</Link>
           </section>
@@ -103,57 +109,58 @@ export function CartPage() {
           ) : null}
         </>
       ) : (
-        <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-          <section>
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <p className="text-sm text-ink-500">{itemCountLabel(pieces)}</p>
-              <Link to="/produtos" className="text-link text-sm">Continuar comprando</Link>
-            </div>
-            <ul className="rounded-[1.75rem] border border-blush-200 bg-white px-4 sm:px-6">
-              {lines.map((line) => (
-                <li key={line.productId} className="grid grid-cols-[auto_minmax(0,1fr)] gap-3 border-b border-blush-100 py-5 last:border-b-0 sm:gap-5">
+        <div className="bag-columns">
+          <section aria-label="Produtos no carrinho" className="bag-products">
+            <div className="bag-labels"><span>Produto</span><span>Quantidade</span><span>Subtotal</span></div>
+            <ul>
+              {lines.map((line) => {
+                const selection = cart.find(item => item.id === line.lineId)?.selection ?? [];
+                const suffix = selection.map(pair => pair.join(': ')).join(' · ');
+                const title = suffix && line.name.endsWith(' — ' + suffix) ? line.name.slice(0, -suffix.length - 3) : line.name;
+                return (
+                <li key={line.lineId} className="bag-row">
                   <LineThumb
                     size="lg"
                     name={line.name}
                     slug={line.slug}
                     categorySlug={line.categorySlug}
-                    imageUrl={line.imageUrl || photos.get(line.productId)}
+                    imageUrl={line.imageUrl || photos.get(line.lineId)}
                   />
-                  <div className="min-w-0">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <Link to={`/produto/${line.slug}`} className="font-medium break-words text-ink-900 transition hover:text-magenta-600">{line.name}</Link>
-                        <p className="mt-1 text-sm text-ink-500">{formatBRL(line.unitPriceCents)} cada</p>
-                      </div>
-                      <p className="shrink-0 text-base font-semibold text-price">{formatBRL(line.lineTotalCents)}</p>
-                    </div>
-                    {limitNotice?.id === line.productId ? <p className="mt-2 text-xs text-magenta-700" aria-live="polite">{limitNotice.text}</p> : line.message ? <p className="mt-2 text-xs text-magenta-700">{line.message}</p> : null}
-                    <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                  <div className="bag-info">
+                    <Link to={`/produto/${line.slug}`} className="font-semibold hover:text-magenta-700">{title}</Link>
+                    {!!selection.length && <div className="bag-options">{selection.map(([label, value]) => (
+                      <span key={label}>{label}: <b>{value}</b></span>
+                    ))}</div>}
+                    <p className="mt-2 text-sm text-ink-500">{formatBRL(line.unitPriceCents)} cada</p>
+                    {limitNotice?.id === line.lineId ? <p className="mt-2 text-xs text-magenta-700" aria-live="polite">{limitNotice.text}</p> : line.message ? <p className="mt-2 text-xs text-magenta-700">{line.message}</p> : null}
+                  </div>
+                  <div className="bag-quantity">
                       <QuantityStepper
                         name={line.name}
                         quantity={line.quantity}
                         max={line.availableQuantity}
-                        onLimit={() => setLimitNotice({ id: line.productId, text: stockLimitMessage(line.availableQuantity ?? 0) })}
+                        onLimit={() => setLimitNotice({ id: line.lineId, text: stockLimitMessage(line.availableQuantity ?? 0) })}
                         onChange={(quantity) => {
-                          if (limitNotice?.id === line.productId) setLimitNotice(null);
-                          updateQuantity(line.productId, quantity);
+                          if (limitNotice?.id === line.lineId) setLimitNotice(null);
+                          updateQuantity(line.lineId, quantity);
                         }}
                       />
-                      <button type="button" className="inline-flex items-center gap-1.5 text-sm text-ink-500 transition hover:text-magenta-700" onClick={() => removeFromCart(line.productId)}>
-                        <Trash2 size={14} aria-hidden />
-                        Remover
-                      </button>
-                    </div>
+                  </div>
+                  <div className="bag-price">
+                    <strong>{formatBRL(line.lineTotalCents)}</strong>
+                    <button type="button" aria-label={'Remover ' + line.name} onClick={() => removeFromCart(line.lineId)}>
+                      <Trash2 size={15} aria-hidden /> Remover
+                    </button>
                   </div>
                 </li>
-              ))}
+              );})}
             </ul>
           </section>
-          <aside className="rounded-[1.75rem] border border-blush-200 bg-white p-5 lg:sticky lg:top-[var(--store-header-offset,196px)]">
-            <h2 className="type-section">Resumo</h2>
-            <p className="mt-1 text-sm text-ink-500">{itemCountLabel(pieces)}</p>
+          <aside className="bag-summary lg:sticky lg:top-[var(--store-header-offset,196px)]">
+            <h2 className="type-section">Resumo do pedido</h2>
             {threshold > 0 ? (
-              <div className="mt-4">
+              <div className="mt-4 rounded-xl bg-blush-50 p-4">
+                <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-magenta-700"><Truck size={18} /> Frete grátis</div>
                 <div className="h-1.5 overflow-hidden rounded-full bg-blush-100" aria-hidden>
                   <div className="h-full rounded-full bg-magenta-500" style={{ width: `${quoted?.freeShipping ? 100 : progress}%` }} />
                 </div>
@@ -163,7 +170,7 @@ export function CartPage() {
               </div>
             ) : null}
             <div className="mt-5 space-y-2 text-sm">
-              <p className="flex justify-between gap-3"><span>Subtotal</span><span>{formatBRL(subtotal)}</span></p>
+              <p className="flex justify-between gap-3"><span>Subtotal ({itemCountLabel(pieces)})</span><span>{formatBRL(subtotal)}</span></p>
               <p className="text-xs leading-5 text-ink-500">{quoted?.shippingLabel ?? 'Conferindo valores...'}</p>
             </div>
             <p className="mt-4 flex items-end justify-between gap-3 border-t border-blush-100 pt-4">
@@ -178,13 +185,14 @@ export function CartPage() {
             )}
             {quoted?.ready && !quote.isError ? (
               <Link to="/checkout" className="btn-cart mt-4">
-                Finalizar compra
+                Finalizar compra <ArrowRight size={17} />
               </Link>
             ) : (
               <button type="button" disabled className="btn-cart mt-4">
                 {quote.isPending ? 'Conferindo produtos…' : 'Finalizar compra'}
               </button>
             )}
+            <p className="mt-4 flex items-start gap-2 text-xs leading-5 text-ink-500"><MessageCircle size={16} className="mt-0.5 shrink-0" />O pagamento é combinado com a loja pelo WhatsApp após a confirmação.</p>
           </aside>
         </div>
       )}

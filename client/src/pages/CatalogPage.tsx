@@ -171,6 +171,7 @@ export function ProductPage() {
   const { cart, addToCart, isFavorite, toggleFavorite } = useShop();
   const [quantity, setQuantity] = useState(1);
   const [notice, setNotice] = useState('');
+  const [choices, setChoices] = useState<string[]>([]);
   const [photoIndex, setPhotoIndex] = useState(0);
   const product = useQuery({
     queryKey: ['product', slug],
@@ -191,6 +192,7 @@ export function ProductPage() {
   useEffect(() => {
     setQuantity(1);
     setNotice('');
+    setChoices([]);
     setPhotoIndex(0);
   }, [slug]);
 
@@ -205,14 +207,20 @@ export function ProductPage() {
     : item.coverImageUrl
       ? [{ id: 'cover', imageUrl: item.coverImageUrl, altText: item.name, sortOrder: 0 }]
       : [];
-  const activePhoto = photos[photoIndex] ?? photos[0];
+  const groups = item.variants ?? [];
+  const selected = groups.map((group, i) => group.options.find(o => o.name === choices[i]));
+  const missing = groups.find((_, i) => !selected[i]);
+  const optionPhoto = selected.find(o => o?.imageUrl)?.imageUrl;
+  const activePhoto = photoIndex < 0 && selected[-1 - photoIndex]?.imageUrl
+    ? { imageUrl: selected[-1 - photoIndex]!.imageUrl!, altText: choices[-1 - photoIndex] }
+    : photos[photoIndex] ?? photos[0];
   const suggestions = (related.data?.data ?? []).filter((entry) => entry.id !== item.id).slice(0, 4);
   const benefits = (home.data?.data.store.benefits ?? [])
     .slice(0, 3)
     .filter((benefit) => benefit.title !== 'Produtos originais' && benefit.title !== 'Compra segura');
   const stockLabel = item.availability === 'low_stock' ? 'Últimas unidades' : item.inStock ? 'Disponível' : 'Sem estoque no momento';
   const favorite = isFavorite(item.id);
-  const inCart = cart.find((line) => line.id === item.id)?.quantity ?? 0;
+  const inCart = cart.reduce((n, line) => (line.productId ?? line.id) === item.id ? n + line.quantity : n, 0);
   const room = Math.max(0, item.availableQuantity - inCart);
 
   function increase() {
@@ -231,7 +239,11 @@ export function ProductPage() {
       setNotice(stockLimitMessage(item.availableQuantity));
       return;
     }
-    if (!addToCart(item, quantity)) return;
+    if (missing) return;
+    const selection = groups.map<[string, string]>((group, i) => [group.name, choices[i]]);
+    const suffix = selection.map(pair => pair.join(': ')).join(' · ');
+    if (!addToCart({ ...item, name: suffix ? item.name + ' — ' + suffix : item.name,
+      coverImageUrl: optionPhoto ?? item.coverImageUrl }, quantity, selection)) return;
     setQuantity(1);
     setNotice('Adicionado ao carrinho');
     window.setTimeout(() => setNotice(''), 1600);
@@ -262,7 +274,7 @@ export function ProductPage() {
               )}
             </div>
           </div>
-          {photos.length > 1 ? (
+          {photos.length > 1 || (photos.length && optionPhoto) ? (
             <div className="mt-3 flex gap-2 overflow-x-auto">
               {photos.map((photo, index) => (
                 <button
@@ -296,6 +308,28 @@ export function ProductPage() {
             {stockLabel}
           </p>
 
+          {groups.map((group, i) => (
+            <fieldset key={group.name} className="mt-5">
+              <legend className="mb-2 font-semibold">{group.name} <span className="text-sm font-normal text-ink-500">{choices[i] || '· Escolha uma opção'}</span></legend>
+              <div className="flex flex-wrap gap-2">
+                {group.options.map(option => (
+                  <button key={option.name} type="button" aria-pressed={choices[i] === option.name}
+                    className="flex min-h-11 items-center gap-2 rounded-xl border border-blush-200 px-3 py-1 text-sm hover:border-magenta-400 aria-pressed:border-magenta-700 aria-pressed:bg-blush-100 aria-pressed:text-magenta-900 aria-pressed:ring-1 aria-pressed:ring-magenta-700"
+                    onClick={() => {
+                      const next = [...choices];
+                      next[i] = option.name;
+                      setChoices(next);
+                      const fallback = selected.findIndex((o, j) => j !== i && o?.imageUrl);
+                      setPhotoIndex(option.imageUrl ? -1 - i : -1 - fallback);
+                      setNotice('');
+                    }}>
+                    {option.imageUrl && <img className="size-11 rounded-lg bg-white object-contain" src={option.imageUrl} alt="" />}
+                    {option.name}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+          ))}
           <div className="mt-5 flex flex-wrap items-center gap-3">
             <div className="flex h-11 items-center rounded-full border border-blush-200">
               <button type="button" className="grid h-11 w-11 place-items-center text-lg text-ink-700 transition hover:bg-blush-100" aria-label="Diminuir quantidade" onClick={() => { setNotice(''); setQuantity((value) => Math.max(1, value - 1)); }}>−</button>
@@ -311,8 +345,8 @@ export function ProductPage() {
             >
               <Heart size={18} fill={favorite ? 'currentColor' : 'none'} />
             </button>
-            <button type="button" className="btn-cart h-11 w-full sm:w-auto sm:max-w-xs sm:flex-1" disabled={!item.inStock} onClick={add}>
-              {item.inStock ? 'Adicionar ao carrinho' : 'Sem estoque'}
+            <button type="button" className="btn-cart h-11 w-full sm:w-auto sm:max-w-xs sm:flex-1" disabled={!item.inStock || !!missing} onClick={add}>
+              {!item.inStock ? 'Sem estoque' : missing ? 'Escolha ' + missing.name : 'Adicionar ao carrinho'}
             </button>
           </div>
           <div className="mt-3 flex min-h-6 flex-wrap items-center gap-x-4 text-sm text-magenta-700">

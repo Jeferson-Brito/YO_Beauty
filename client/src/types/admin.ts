@@ -24,6 +24,7 @@ export type AdminImage = {
 };
 
 export type AdminProduct = {
+  variants: import('./catalog').Variant[];
   id: string;
   name: string;
   slug: string;
@@ -106,6 +107,7 @@ export type AdminPage = {
 };
 
 export type AdminSettings = {
+  theme: string;
   storeName: string;
   tagline: string;
   logoUrl: string | null;

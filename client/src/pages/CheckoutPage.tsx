@@ -143,7 +143,7 @@ export function CheckoutPage() {
     setPending(true);
     try {
       const response = await apiSend<DataResponse<StoreOrder>>('/api/orders', 'POST', {
-        items: cart.map((line) => ({ productId: line.id, quantity: line.quantity })),
+        items: cart.map((line) => ({ productId: line.productId ?? line.id, selection: line.selection, quantity: line.quantity })),
         phone: form.phone,
         paymentMethod,
         address: {
@@ -244,12 +244,12 @@ export function CheckoutPage() {
         <h2 className="type-section">Resumo</h2>
         <ul className="mt-4 space-y-3">
           {quoted?.lines.map((line) => (
-            <li key={line.productId} className="flex items-center gap-3">
+            <li key={line.lineId} className="flex items-center gap-3">
               <LineThumb
                 name={line.name}
                 slug={line.slug}
                 categorySlug={line.categorySlug}
-                imageUrl={line.imageUrl || photos.get(line.productId)}
+                imageUrl={line.imageUrl || photos.get(line.lineId)}
               />
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium break-words">{line.quantity}× {line.name}</p>

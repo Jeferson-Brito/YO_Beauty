@@ -31,8 +31,21 @@ export const adminProductQuerySchema = z.object({
   pageSize: z.coerce.number().int().min(1).max(50).default(20),
 });
 
+const label = z.string().trim().min(1, 'Preencha o nome da variação e suas opções.').max(48);
+function uniqueNames(rows: { name: string }[]) {
+  return new Set(rows.map(row => row.name.toLocaleLowerCase('pt-BR'))).size === rows.length;
+}
+export const variantsSchema = z.array(z.object({
+  name: label,
+  options: z.array(z.object({
+    name: label,
+    imageUrl: z.string().regex(/^\/uploads\/variants\/[a-f0-9-]+\.(jpeg|jpg|webp|gif|png)$/).nullable(),
+  })).min(1).max(60).refine(uniqueNames, 'Há opções repetidas.'),
+})).max(8).refine(uniqueNames, 'Há variações repetidas.');
+
 export const productWriteSchema = z
   .object({
+    variants: variantsSchema.optional(),
     name: z.string().trim().min(2).max(120),
     slug: z.string().trim().max(80).optional(),
     description: z.string().trim().min(1).max(5000),
@@ -138,7 +151,9 @@ const httpUrl = z
   .max(200)
   .refine((value) => value === '' || /^https?:\/\//.test(value), 'Informe um link http(s) ou deixe em branco.');
 
+export const storeTheme = z.enum(['rosa','verde','azul','roxo','terracota','turquesa']);
 export const settingsWriteSchema = z.object({
+  theme: storeTheme.optional(),
   storeName: z.string().trim().min(2).max(80),
   tagline: z.string().trim().max(120),
   whatsappNumber: z

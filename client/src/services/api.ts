@@ -34,10 +34,10 @@ export async function apiSend<T>(path: string, method: string, body?: unknown): 
   return parse<T>(response);
 }
 
-export async function apiUpload<T>(path: string, file: File, fields?: Record<string, string>): Promise<T> {
+export async function apiUpload<T>(path: string, file: File, fields?: Record<string, string>, method: 'POST' | 'PUT' = 'POST'): Promise<T> {
   const body = new FormData();
   body.append('file', file);
   for (const [key, value] of Object.entries(fields ?? {})) body.append(key, value);
-  const response = await fetch(path, { method: 'POST', credentials: 'include', body });
+  const response = await fetch(path, { method, credentials: 'include', body });
   return parse<T>(response);
 }

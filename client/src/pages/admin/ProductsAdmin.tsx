@@ -1,11 +1,12 @@
+import { ProductMedia, prepareGroups, savePhotos, type Media } from './ProductMedia';
 import { Plus } from 'lucide-react';
 import { Pagination } from '../../components/catalog/Pagination';
 import { BrandArt } from '../../components/visuals/BrandArt';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ApiError, apiGet, apiSend, apiUpload } from '../../services/api';
-import type { AdminCategory, AdminImage, AdminProduct, AdminProductSummary, ProductChange, ProductStatus } from '../../types/admin';
+import { ApiError, apiGet, apiSend } from '../../services/api';
+import type { AdminCategory, AdminProduct, AdminProductSummary, ProductChange, ProductStatus } from '../../types/admin';
 import type { DataResponse, ListResponse } from '../../types/catalog';
 import { centsFromInput, formatBRL, reaisInput } from '../../utils/money';
 import { Area, Check, Field, Notice, PageHeader, Panel, Select, TextInput } from './ui';
@@ -156,17 +157,6 @@ export function ProductFormPage() {
   return <ProductForm key={id ?? 'novo'} product={product.data?.data} photoError={photoError} />;
 }
 
-async function uploadCover(productId: string, file: File, existing: AdminImage[]) {
-  if (existing[0]) {
-    await apiUpload<DataResponse<AdminImage>>(`/api/admin/products/${productId}/images/${existing[0].id}`, file, { altText: existing[0].altText ?? '' });
-    return;
-  }
-  const uploaded = await apiUpload<DataResponse<AdminImage>>(`/api/admin/products/${productId}/images`, file);
-  if (uploaded.data.sortOrder !== 0) {
-    await apiSend(`/api/admin/products/${productId}/images/reorder`, 'PATCH', { imageIds: [uploaded.data.id] });
-  }
-}
-
 function ProductForm({ product, photoError = '' }: { product?: AdminProduct; photoError?: string }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -183,30 +173,7 @@ function ProductForm({ product, photoError = '' }: { product?: AdminProduct; pho
   const [error, setError] = useState(photoError);
   const [saved, setSaved] = useState('');
   const [saving, setSaving] = useState(false);
-  const [pendingPhoto, setPendingPhoto] = useState<File | null>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  useEffect(() => {
-    if (!pendingPhoto) {
-      setPreviewUrl(null);
-      return;
-    }
-    const url = URL.createObjectURL(pendingPhoto);
-    setPreviewUrl(url);
-    return () => URL.revokeObjectURL(url);
-  }, [pendingPhoto]);
-  const photo = useMutation({
-    mutationFn: async (file: File) => {
-      if (!product) return;
-      await uploadCover(product.id, file, product.images);
-    },
-    onSuccess: async () => {
-      setError('');
-      await queryClient.invalidateQueries({ queryKey: ['admin', 'product', product?.id] });
-      await queryClient.invalidateQueries({ queryKey: ['admin', 'products'] });
-      await queryClient.invalidateQueries({ queryKey: ['home'] });
-    },
-    onError: (caught) => setError(caught instanceof ApiError ? caught.message : 'Não foi possível enviar a foto.'),
-  });
+  const [media, setMedia] = useState<Media>({ photos: product?.images ?? [], groups: product?.variants ?? [] });
 
   function patch(partial: Partial<Draft>) {
     setDraft((current) => ({ ...current, ...partial }));
@@ -230,6 +197,11 @@ function ProductForm({ product, photoError = '' }: { product?: AdminProduct; pho
       setError('Escolha a categoria.');
       return;
     }
+    const unique = (rows: {name: string}[]) => rows.every(r => r.name.trim()) && new Set(rows.map(r => r.name.trim().toLocaleLowerCase('pt-BR'))).size === rows.length;
+    if (!unique(media.groups) || media.groups.some(g => !unique(g.options))) {
+      setError('Preencha os nomes das variações e opções sem repetir nomes no mesmo grupo.');
+      return;
+    }
     setSaving(true);
     const body = {
       name: draft.name,
@@ -245,25 +217,27 @@ function ProductForm({ product, photoError = '' }: { product?: AdminProduct; pho
       categories: draft.categoryIds.map((categoryId) => ({ categoryId, isPrimary: categoryId === draft.primaryId })),
     };
     try {
+      const variants = await prepareGroups(media.groups);
+      setMedia({ ...media, groups: variants });
+      const payload = { ...body, variants };
       const response = product
-        ? await apiSend<DataResponse<AdminProduct>>(`/api/admin/products/${product.id}`, 'PATCH', body)
-        : await apiSend<DataResponse<AdminProduct>>('/api/admin/products', 'POST', body);
-      await queryClient.invalidateQueries({ queryKey: ['admin', 'products'] });
-      await queryClient.invalidateQueries({ queryKey: ['home'] });
+        ? await apiSend<DataResponse<AdminProduct>>(`/api/admin/products/${product.id}`, 'PATCH', payload)
+        : await apiSend<DataResponse<AdminProduct>>('/api/admin/products', 'POST', payload);
+      let photoMessage = '';
+      try {
+        await savePhotos(response.data.id, response.data.images, media.photos);
+      } catch (caught) {
+        photoMessage = 'Produto salvo. Confira as fotos. ' + (caught instanceof ApiError ? caught.message : 'Falha ao enviar imagens.');
+      }
+      await queryClient.invalidateQueries();
       if (!product) {
-        if (pendingPhoto) {
-          try {
-            await uploadCover(response.data.id, pendingPhoto, []);
-          } catch (caught) {
-            const message = caught instanceof ApiError ? caught.message : 'O produto foi salvo, mas a foto não foi enviada.';
-            navigate(`/admin/produtos/${response.data.id}`, { state: { photoError: message } });
-            return;
-          }
-        }
-        navigate(`/admin/produtos/${response.data.id}`);
+        navigate('/admin/produtos/' + response.data.id, { state: { photoError: photoMessage } });
         return;
       }
-      setSaved('Produto salvo.');
+      const fresh = await apiGet<DataResponse<AdminProduct>>('/api/admin/products/' + product.id);
+      setMedia({ photos: fresh.data.images, groups: fresh.data.variants });
+      if (photoMessage) setError(photoMessage);
+      else setSaved('Produto salvo.');
       await queryClient.invalidateQueries({ queryKey: ['admin', 'product', product.id] });
       await queryClient.invalidateQueries({ queryKey: ['admin', 'changes', product.id] });
     } catch (caught) {
@@ -273,38 +247,12 @@ function ProductForm({ product, photoError = '' }: { product?: AdminProduct; pho
     }
   }
 
-  const cover = previewUrl ?? product?.images[0]?.imageUrl ?? null;
-  const photoLabel = photo.isPending || (saving && pendingPhoto) ? 'Enviando...' : cover ? 'Alterar foto' : 'Adicionar foto';
-
   return (
     <div className="space-y-4">
       <Link to="/admin/produtos" className="text-link text-sm">Voltar para a lista</Link>
       <section className="admin-panel rounded-[1.75rem] border border-blush-200 bg-white p-5 shadow-sm sm:p-6">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
-          <label className="group relative mx-auto grid h-36 w-36 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-[1.75rem] border border-blush-200 bg-blush-50 transition hover:border-magenta-400 sm:mx-0 sm:h-40 sm:w-40">
-            {cover ? <img src={cover} alt="" className="h-full w-full object-contain p-3" /> : <span className="px-3 text-center text-xs text-ink-500">Sem foto</span>}
-            <span className="absolute inset-x-2 bottom-2 rounded-full bg-white/95 px-2 py-1 text-center text-[10px] font-semibold tracking-wide text-magenta-700 uppercase">
-              {photoLabel}
-            </span>
-            <input
-              type="file"
-              className="sr-only"
-              accept="image/jpeg,image/png,image/webp,image/gif"
-              aria-label={cover ? 'Alterar foto do produto' : 'Adicionar foto do produto'}
-              disabled={photo.isPending || saving}
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                event.target.value = '';
-                if (!file) return;
-                setError('');
-                if (!product) {
-                  setPendingPhoto(file);
-                  return;
-                }
-                photo.mutate(file);
-              }}
-            />
-          </label>
+
           <div className="min-w-0 flex-1 text-center sm:text-left">
             {product?.sku ? <p className="text-xs tracking-[0.14em] text-ink-500 uppercase">{product.sku}</p> : null}
             <h1 className="mt-1 font-display text-4xl text-magenta-700">{draft.name.trim() || 'Novo produto'}</h1>
@@ -351,6 +299,10 @@ function ProductForm({ product, photoError = '' }: { product?: AdminProduct; pho
         </dl>
       </section>
       {error ? <Notice>{error}</Notice> : null}
+      <Panel title="Imagens e opções">
+        <ProductMedia value={media} change={setMedia} busy={saving} />
+        <button type="button" className="btn-cart mt-5 w-auto px-6" disabled={saving} onClick={() => void save()}>{saving ? 'Salvando…' : 'Salvar produto'}</button>
+      </Panel>
       {saved ? <p className="text-sm text-ink-700">{saved}</p> : null}
       <p className="pt-2 text-xs tracking-[0.14em] text-ink-500 uppercase">Informações complementares</p>
       <Panel title="Identificação">

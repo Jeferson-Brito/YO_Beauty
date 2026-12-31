@@ -22,6 +22,20 @@ async function lowStockThreshold(): Promise<number> {
   return settings?.lowStockThreshold ?? 5;
 }
 
+async function reviewSummaries(ids: string[]) {
+  const rows = ids.length ? await prisma.productReview.groupBy({
+    by: ['productId'],
+    where: { productId: { in: [...new Set(ids)] } },
+    _count: true,
+    _avg: { rating: true },
+  }) : [];
+  const summaries = new Map(rows.map(row => [row.productId, {
+    count: row._count,
+    average: row._avg.rating == null ? null : Math.round(row._avg.rating * 10) / 10,
+  }]));
+  return (id: string) => summaries.get(id) ?? { count: 0, average: null };
+}
+
 export const catalogService = {
   async store() {
     const settings = await contentRepository.settings();
@@ -54,8 +68,9 @@ export const catalogService = {
       onSale: query.collection === 'sale',
       sort: query.sort,
     });
+    const summary = await reviewSummaries(result.items.map(product => product.id));
     return {
-      data: result.items.map((product) => toProductCard(product, threshold)),
+      data: result.items.map(product => ({ ...toProductCard(product, threshold), reviewSummary: summary(product.id) })),
       meta: pageMeta(query.page, query.pageSize, result.total),
     };
   },
@@ -68,8 +83,9 @@ export const catalogService = {
       featured: true,
       sort: 'name',
     });
+    const summary = await reviewSummaries(result.items.map(product => product.id));
     return {
-      data: result.items.map((product) => toProductCard(product, threshold)),
+      data: result.items.map(product => ({ ...toProductCard(product, threshold), reviewSummary: summary(product.id) })),
       meta: pageMeta(1, pageSize, result.total),
     };
   },
@@ -82,8 +98,9 @@ export const catalogService = {
       isNewArrival: true,
       sort: 'recent',
     });
+    const summary = await reviewSummaries(result.items.map(product => product.id));
     return {
-      data: result.items.map((product) => toProductCard(product, threshold)),
+      data: result.items.map(product => ({ ...toProductCard(product, threshold), reviewSummary: summary(product.id) })),
       meta: pageMeta(1, pageSize, result.total),
     };
   },
@@ -94,7 +111,8 @@ export const catalogService = {
       lowStockThreshold(),
     ]);
     if (!product) throw new AppError(404, 'Produto não encontrado.', 'PRODUCT_NOT_FOUND');
-    return toProductDetail(product, threshold);
+    const summary = await reviewSummaries([product.id]);
+    return { ...toProductDetail(product, threshold), reviewSummary: summary(product.id) };
   },
 
   async banners() {
@@ -122,7 +140,11 @@ export const catalogService = {
         ),
       })),
     );
-    return data;
+    const summary = await reviewSummaries(data.flatMap(section => section.products.map(product => product.id)));
+    return data.map(section => ({
+      ...section,
+      products: section.products.map(product => ({ ...product, reviewSummary: summary(product.id) })),
+    }));
   },
 
   async page(slug: string) {

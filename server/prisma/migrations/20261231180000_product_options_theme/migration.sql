@@ -1,0 +1,2 @@
+ALTER TABLE "Product" ADD COLUMN "variants" JSONB NOT NULL DEFAULT '[]';
+ALTER TABLE "StoreSettings" ADD COLUMN "theme" TEXT NOT NULL DEFAULT 'rosa';
