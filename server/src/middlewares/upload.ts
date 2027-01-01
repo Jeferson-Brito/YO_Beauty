@@ -21,3 +21,19 @@ export function uploadImage(req: Request, res: Response, next: NextFunction): vo
     next(new AppError(422, 'Não foi possível ler a imagem enviada.', 'INVALID_IMAGE'));
   });
 }
+
+const reviewPhotoParser = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 4 * 1024 * 1024, files: 3, fields: 3, parts: 7 },
+});
+
+export function uploadReviewPhotos(req: Request, res: Response, next: NextFunction): void {
+  if (!req.is('multipart/form-data')) { next(); return; }
+  reviewPhotoParser.array('photos', 3)(req, res, (error: unknown) => {
+    if (!error) { next(); return; }
+    const code = typeof error === 'object' && error !== null && 'code' in error ? error.code : '';
+    next(code === 'LIMIT_FILE_SIZE'
+      ? new AppError(413, 'Cada foto deve ter no máximo 4 MB.', 'FILE_TOO_LARGE')
+      : new AppError(422, 'Envie até três fotos por avaliação.', 'INVALID_REVIEW_PHOTOS'));
+  });
+}

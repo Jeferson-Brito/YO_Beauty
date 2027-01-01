@@ -209,13 +209,7 @@ export function AccountPage() {
   }
 
   return (
-    <main className="customer-account store-wrap py-6 sm:py-9">
-      <header className="customer-account-heading">
-        <h1 className="type-title">Minha conta</h1>
-        <Link to="/produtos" className="text-link inline-flex min-h-11 items-center gap-2 text-sm">
-          Continuar comprando <ArrowRight size={16} aria-hidden />
-        </Link>
-      </header>
+    <main aria-label="Minha conta" className="customer-account store-wrap py-6 sm:py-9">
 
       <div className="customer-account-layout">
         <aside aria-label="Dados e atalhos da conta" className="customer-account-sidebar">

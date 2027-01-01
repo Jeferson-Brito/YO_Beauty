@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { productDetailQuery } from './productDetailQuery';
-import { StarRow } from './ProductReviews';
+import { CompactProductRating } from './ProductReviews';
 import { Check, Heart, ShoppingBag } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -15,7 +15,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
   const [notice, setNotice] = useState('');
   const feedbackTimer = useRef<number>(undefined);
   const [confirmation, setConfirmation] = useState(0);
-  const { average, count } = product.reviewSummary ?? { average: null, count: 0 };
+  const rating = product.reviewSummary ?? { average: null, count: 0 };
   const onSale = product.salePriceCents != null && product.salePriceCents < product.priceCents;
   const discount = onSale ? Math.floor((product.priceCents - product.effectivePriceCents) * 100 / product.priceCents) : 0;
   const category = product.categories.find((item) => item.isPrimary) ?? product.categories[0];
@@ -62,10 +62,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
       <h3 className="mt-1 line-clamp-2 min-h-10 font-sans text-sm leading-5 font-semibold text-ink-900 sm:text-base sm:leading-5">
         <Link {...productLink} className="transition group-hover:text-magenta-600">{product.name}</Link>
       </h3>
-      <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-ink-500">
-        <StarRow value={average ?? 0} size={14} label={average == null ? 'Sem nota' : 'Nota ' + average.toLocaleString('pt-BR') + ' de 5'} />
-        <span>({count.toLocaleString('pt-BR')} {count === 1 ? 'avaliação' : 'avaliações'})</span>
-      </div>
+      <CompactProductRating summary={rating} className="mt-1" />
       <p className="mt-2 min-h-4 text-xs text-ink-500 line-through">{onSale ? formatBRL(product.priceCents) : ''}</p>
       <p className="mb-1 text-lg font-bold tracking-tight text-price sm:text-xl">{formatBRL(product.effectivePriceCents)}</p>
       {onSale && discount > 0 ? (

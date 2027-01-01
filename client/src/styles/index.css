@@ -881,14 +881,6 @@ body:has(.storefront-loader) { overflow: hidden; }
 .account-action:hover { background: var(--color-blush-50); }
 .account-action:disabled { opacity: .6; }
 
-.customer-account-heading {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 4px 20px;
-  margin-bottom: 20px;
-}
 .customer-account-layout { display: grid; align-items: start; gap: 20px; }
 .customer-account-sidebar { min-width: 0; overflow: hidden; background: white; border: 1px solid var(--color-blush-200); border-radius: 16px; }
 .customer-account-profile { display: flex; align-items: center; gap: 12px; padding: 16px; color: white; background: color-mix(in srgb, var(--color-magenta-900) 78%, #17131a); }
@@ -906,3 +898,96 @@ body:has(.storefront-loader) { overflow: hidden; }
   .customer-account-shortcuts { display: grid; }
   .customer-orders-toolbar { grid-template-columns: minmax(0, 1fr) minmax(280px, .9fr); align-items: end; }
 }
+
+@media (min-width: 900px) {
+  .customer-account-sidebar { position: sticky; top: var(--store-header-offset, 72px); max-height: calc(100dvh - var(--store-header-offset, 72px) - 12px); overflow-y: auto; }
+}
+
+.review-gallery-arrow { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--color-blush-200); border-radius: 50%; color: var(--color-magenta-700); }
+.review-gallery-arrow:disabled { opacity: .4; }
+
+.review-popover { position: relative; }
+.review-icon-button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  list-style: none;
+  border-radius: 50%;
+  color: var(--color-magenta-700);
+}
+.review-icon-button::-webkit-details-marker { display: none; }
+.review-icon-button:hover, .review-popover[open] .review-icon-button { background: var(--color-blush-50); }
+.review-popover-panel {
+  position: absolute;
+  z-index: 3;
+  top: 100%;
+  right: 0;
+  min-width: 140px;
+  padding: 4px;
+  border: 1px solid var(--color-blush-200);
+  border-radius: 12px;
+  background: white;
+  box-shadow: 0 8px 22px rgb(0 0 0 / .12);
+}
+.review-popover-panel button { display: block; width: 100%; text-align: left; min-height: 40px; padding: 6px 10px; border-radius: 8px; font-size: .875rem; }
+.review-popover-panel button:hover, .review-popover-panel button[aria-pressed="true"] { background: var(--color-blush-100); color: var(--color-magenta-700); }
+
+.review-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(calc(100% - 24px), 540px);
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--color-blush-200);
+  border-radius: 20px;
+  background: white;
+  color: var(--color-ink-900);
+}
+.review-dialog::backdrop { background: rgb(0 0 0 / .5); }
+.review-dialog-heading {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 16px;
+  border-bottom: 1px solid var(--color-blush-200);
+  background: white;
+}
+.review-dialog-form, .review-dialog > div { padding: 16px; margin: 0; }
+.review-dialog-stars {
+  display: grid;
+  gap: 3px;
+  padding: 10px 12px;
+  margin-top: 10px;
+  border-radius: 12px;
+  background: var(--color-blush-50);
+}
+.review-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}
+.review-dialog-actions .btn-cart { width: auto; min-height: 44px; padding-inline: 18px; }
+.review-dialog textarea { font-size: max(16px, 1rem); }
+@media (max-width: 360px) {
+  .review-dialog-form, .review-dialog > div { padding: 12px; }
+  .review-dialog-actions .btn-cart { flex: 1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .review-dialog[open] { animation: review-dialog-in .2s ease-out both; }
+  @keyframes review-dialog-in { from { opacity: 0; transform: translateY(8px); } }
+}
+
+.review-popover[data-placement="above"] .review-popover-panel { top: auto; bottom: 100%; }
+
+.review-popover-panel { max-height: var(--review-popover-max-height, 60dvh); overflow-y: auto; overscroll-behavior: contain; }

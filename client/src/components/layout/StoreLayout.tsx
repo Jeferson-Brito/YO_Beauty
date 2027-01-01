@@ -320,7 +320,6 @@ function SiteHeader({ categories }: { categories: { name: string; slug: string }
           <Link to={user ? '/minha-conta' : '/login'} aria-label="Minha conta" className="hidden text-center transition hover:text-magenta-600 sm:block">
             <UserRound className="mx-auto" size={22} />
             <span className={compact ? 'sr-only' : 'mt-1 block text-[11px] leading-tight'}>{user ? (user.name.includes('@') ? 'Conta' : user.name.trim().split(/\s+/)[0] || 'Conta') : 'Entrar'}</span>
-            <span className={compact ? 'sr-only' : 'block text-[11px] leading-tight text-ink-500'}>Minha conta</span>
           </Link>
           <Link to="/favoritos" aria-label="Favoritos" className="hidden text-center transition hover:text-magenta-600 sm:block">
             <Heart className="mx-auto" size={22} />
@@ -544,7 +543,7 @@ function SiteFooter({ store, onReviewConsent }: { store: StoreSettings; onReview
 
 function ConsentBanner({ onAllow, onDeny }: { onAllow: () => void; onDeny: () => void }) {
   return (
-    <div className="sticky bottom-0 z-40 border-t border-blush-200 bg-white px-3 py-2 shadow-lg sm:p-4">
+    <div data-visit-consent className="sticky bottom-0 z-40 border-t border-blush-200 bg-white px-3 py-2 shadow-lg sm:p-4">
       <div className="store-wrap flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between">
         <p className="max-w-2xl text-xs leading-4 text-ink-700 sm:text-sm">
           Podemos registrar visitas anônimas para entender o que é mais visto na loja.

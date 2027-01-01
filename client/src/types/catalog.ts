@@ -84,7 +84,9 @@ export type ProductReview = {
   authorName: string;
   rating: number;
   comment: string;
+  photos: string[];
   createdAt: string;
+  edited: boolean;
   mine: boolean;
 };
 
@@ -94,8 +96,8 @@ export type ReviewSummary = {
 };
 
 export type ProductReviews = {
-  summary: ReviewSummary;
-  mine: { id: string; rating: number; comment: string } | null;
+  canReview: boolean;
+  summary: ReviewSummary & { distribution: { rating: number; count: number }[] };
   reviews: ProductReview[];
 };
 

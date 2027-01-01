@@ -41,3 +41,8 @@ export async function apiUpload<T>(path: string, file: File, fields?: Record<str
   const response = await fetch(path, { method, credentials: 'include', body });
   return parse<T>(response);
 }
+
+export async function apiSendForm<T>(path: string, method: string, form: FormData): Promise<T> {
+  const response = await fetch(path, { method, credentials: 'include', body: form });
+  return parse<T>(response);
+}

@@ -182,15 +182,17 @@ model ProductImage {
 model ProductReview {
   id        String   @id @default(cuid())
   productId String
-  userId    String
+  userId    String?
+  guestHash String?
   rating    Int
   comment   String
+  photos    String[] @default([])
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  editedAt  DateTime?
   product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@unique([productId, userId])
   @@index([productId, createdAt])
 }
 

@@ -1,4 +1,5 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
+import { guestOrderCookie, guestOrderToken, guestOrderOwner } from '../lib/guest-orders';
 import { env } from '../config/env';
 import type { Request, Response } from 'express';
 import { asyncHandler } from '../lib/async-handler';
@@ -8,22 +9,11 @@ import { idSchema } from '../schemas/admin.schema';
 import { orderService } from '../services/order.service';
 
 const secure = env.NODE_ENV === 'production';
-const historyCookie = secure ? '__Host-yb_orders' : 'yb_orders';
-
-function guestToken(req: Request): string | undefined {
-  const value = req.cookies?.[historyCookie];
-  return typeof value === 'string' && /^[a-f0-9]{64}$/.test(value) ? value : undefined;
-}
-
-function guest(token: string) {
-  return { guestHash: createHash('sha256').update(token).digest('hex') };
-}
-
 function viewer(req: Request) {
   if (req.user) return req.user;
-  const token = guestToken(req);
+  const token = guestOrderToken(req);
   if (!token) throw new AppError(401, 'Histórico indisponível neste navegador.', 'UNAUTHENTICATED');
-  return guest(token);
+  return guestOrderOwner(token);
 }
 
 function actor(req: Request) {
@@ -38,10 +28,10 @@ export const quoteCart = asyncHandler(async (req: Request, res: Response) => {
 
 export const placeOrder = asyncHandler(async (req: Request, res: Response) => {
   const body = checkoutSchema.parse(req.body);
-  const token = guestToken(req) ?? randomBytes(32).toString('hex');
-  const order = await orderService.place(req.user ?? guest(token), body);
+  const token = guestOrderToken(req) ?? randomBytes(32).toString('hex');
+  const order = await orderService.place(req.user ?? guestOrderOwner(token), body);
   if (!req.user) {
-    res.cookie(historyCookie, token, {
+    res.cookie(guestOrderCookie, token, {
       httpOnly: true, secure, sameSite: 'lax', path: '/', maxAge: 365 * 86400000,
     });
   }
@@ -49,7 +39,7 @@ export const placeOrder = asyncHandler(async (req: Request, res: Response) => {
 });
 
 export const listMyOrders = asyncHandler(async (req: Request, res: Response) => {
-  res.json({ data: !req.user && !guestToken(req) ? [] : await orderService.listMine(viewer(req)) });
+  res.json({ data: !req.user && !guestOrderToken(req) ? [] : await orderService.listMine(viewer(req)) });
 });
 
 export const getMyOrder = asyncHandler(async (req: Request, res: Response) => {

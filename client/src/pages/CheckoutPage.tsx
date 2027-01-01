@@ -323,6 +323,9 @@ export function OrderPage() {
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium break-words">{item.quantity}× {item.name}</p>
                 <p className="text-sm text-ink-500">{formatBRL(item.unitPriceCents)} cada</p>
+                {data.orderStatus !== 'CANCELLED' && item.slug && (
+                  <Link to={`/produto/${item.slug}#avaliacoes`} className="text-link inline-flex min-h-11 items-center text-sm">Avaliar produto</Link>
+                )}
               </div>
               <p className="shrink-0 font-semibold text-price">{formatBRL(item.lineTotalCents)}</p>
             </li>

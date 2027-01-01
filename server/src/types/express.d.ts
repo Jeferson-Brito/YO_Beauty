@@ -3,6 +3,7 @@ import type { Role } from '@prisma/client';
 declare global {
   namespace Express {
     interface Request {
+      files?: { buffer: Buffer; mimetype: string; size: number; originalname: string }[];
       user?: {
         id: string;
         name: string;
