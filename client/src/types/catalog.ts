@@ -140,6 +140,7 @@ export type SessionUser = {
   name: string;
   email: string;
   role: 'ADMIN' | 'CLIENT';
+  canChangePassword?: boolean;
 };
 
 export type StorePage = {

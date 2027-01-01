@@ -47,3 +47,16 @@ export const adminAccountSchema = z.object({
     .regex(passwordRules.letter, 'A senha deve conter ao menos uma letra.')
     .regex(passwordRules.number, 'A senha deve conter ao menos um número.'),
 });
+
+export const profileUpdateSchema = z.object({
+  name: z.string().trim().min(2, 'Informe seu nome.').max(101, 'O nome pode ter até 101 caracteres.'),
+});
+
+export const passwordUpdateSchema = z.object({
+  currentPassword: z.string().min(1, 'Informe a senha atual.').max(72),
+  newPassword: z.string()
+    .min(8, 'A nova senha deve ter pelo menos 8 caracteres.')
+    .regex(passwordRules.letter, 'A nova senha deve conter ao menos uma letra.')
+    .regex(passwordRules.number, 'A nova senha deve conter ao menos um número.')
+    .refine(value => Buffer.byteLength(value, 'utf8') <= 72, 'A nova senha ultrapassa o limite permitido.'),
+}).refine(input => input.currentPassword !== input.newPassword, 'Escolha uma senha diferente da atual.');

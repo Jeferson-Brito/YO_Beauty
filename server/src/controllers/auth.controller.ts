@@ -2,7 +2,7 @@ import type { Request, Response } from 'express';
 import { asyncHandler } from '../lib/async-handler';
 import { SESSION_COOKIE, sessionCookieOptions } from '../lib/cookies';
 import { env } from '../config/env';
-import { googleLoginSchema, loginSchema, registerSchema } from '../schemas/auth.schema';
+import { googleLoginSchema, loginSchema, passwordUpdateSchema, profileUpdateSchema, registerSchema } from '../schemas/auth.schema';
 import { authService } from '../services/auth.service';
 
 export const register = asyncHandler(async (req: Request, res: Response) => {
@@ -41,4 +41,16 @@ export const logout = asyncHandler(async (req: Request, res: Response) => {
 
 export const me = asyncHandler(async (req: Request, res: Response) => {
   res.json({ data: req.user });
+});
+
+export const updateProfile = asyncHandler(async (req: Request, res: Response) => {
+  const { name } = profileUpdateSchema.parse(req.body);
+  const user = await authService.updateProfile(req.user!.id, name);
+  res.json({ data: user });
+});
+
+export const changePassword = asyncHandler(async (req: Request, res: Response) => {
+  const body = passwordUpdateSchema.parse(req.body);
+  await authService.changePassword(req.user!.id, req.cookies[SESSION_COOKIE], body);
+  res.status(204).send();
 });

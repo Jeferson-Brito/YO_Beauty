@@ -13,14 +13,14 @@ function invalidPasswordHash(): Promise<string> {
   return dummyPasswordHash;
 }
 
-async function openSession(user: { id: string; name: string; email: string; role: 'ADMIN' | 'CLIENT'; active: boolean }) {
+async function openSession(user: { id: string; name: string; email: string; role: 'ADMIN' | 'CLIENT'; active: boolean; googleSub?: string | null }) {
   const { token, tokenHash } = createSessionToken();
   const expiresAt = new Date(Date.now() + env.SESSION_DAYS * 24 * 60 * 60 * 1000);
   await sessionRepository.create({ userId: user.id, tokenHash, expiresAt });
   return { token, user: publicUser(user) };
 }
 
-function publicUser<T extends { id: string; name: string; email: string; role: 'ADMIN' | 'CLIENT'; active: boolean }>(
+function publicUser<T extends { id: string; name: string; email: string; role: 'ADMIN' | 'CLIENT'; active: boolean; googleSub?: string | null }>(
   user: T,
 ) {
   return {
@@ -29,6 +29,7 @@ function publicUser<T extends { id: string; name: string; email: string; role: '
     email: user.email,
     role: user.role,
     active: user.active,
+    canChangePassword: !user.googleSub,
   };
 }
 
@@ -112,6 +113,33 @@ export const authService = {
       throw new AppError(401, 'Sessão inválida ou expirada.', 'UNAUTHENTICATED');
     }
     return publicUser(session.user);
+  },
+
+  async updateProfile(userId: string, name: string) {
+    const user = await prisma.user.update({ where: { id: userId, active: true }, data: { name } });
+    return publicUser(user);
+  },
+
+  async changePassword(userId: string, token: string, input: { currentPassword: string; newPassword: string }) {
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    if (!user?.active) throw new AppError(401, 'Sessão inválida ou expirada.', 'UNAUTHENTICATED');
+    if (user.googleSub) throw new AppError(403, 'A senha desta conta é gerenciada pelo Google.', 'GOOGLE_ACCOUNT');
+    if (user.role === 'ADMIN' && input.newPassword.length < 10) {
+      throw new AppError(422, 'A nova senha deve ter pelo menos 10 caracteres.', 'PASSWORD_TOO_SHORT');
+    }
+    if (!(await verifyPassword(input.currentPassword, user.passwordHash))) {
+      throw new AppError(400, 'Senha atual incorreta.', 'INVALID_CURRENT_PASSWORD');
+    }
+
+    const passwordHash = await hashPassword(input.newPassword);
+    await prisma.$transaction(async tx => {
+      const updated = await tx.user.updateMany({
+        where: { id: userId, active: true, passwordHash: user.passwordHash },
+        data: { passwordHash },
+      });
+      if (updated.count !== 1) throw new AppError(409, 'A senha já foi alterada. Tente novamente.', 'PASSWORD_CHANGED');
+      await tx.session.deleteMany({ where: { userId, tokenHash: { not: hashSessionToken(token) } } });
+    });
   },
 
   async logout(token: string | undefined) {

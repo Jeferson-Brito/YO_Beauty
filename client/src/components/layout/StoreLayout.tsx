@@ -319,7 +319,7 @@ function SiteHeader({ categories }: { categories: { name: string; slug: string }
           {compact ? <button type="button" className="grid h-10 w-10 place-items-center rounded-full hover:bg-white/60" aria-label="Abrir busca" aria-expanded={searchExpanded} aria-controls="header-search" onClick={() => setSearchExpanded(value => !value)}><Search size={20} /></button> : null}
           <Link to={user ? '/minha-conta' : '/login'} aria-label="Minha conta" className="hidden text-center transition hover:text-magenta-600 sm:block">
             <UserRound className="mx-auto" size={22} />
-            <span className={compact ? 'sr-only' : 'mt-1 block text-[11px] leading-tight'}>{user ? user.name.split(' ')[0] : 'Entrar'}</span>
+            <span className={compact ? 'sr-only' : 'mt-1 block text-[11px] leading-tight'}>{user ? (user.name.includes('@') ? 'Conta' : user.name.trim().split(/\s+/)[0] || 'Conta') : 'Entrar'}</span>
             <span className={compact ? 'sr-only' : 'block text-[11px] leading-tight text-ink-500'}>Minha conta</span>
           </Link>
           <Link to="/favoritos" aria-label="Favoritos" className="hidden text-center transition hover:text-magenta-600 sm:block">

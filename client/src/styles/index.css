@@ -54,6 +54,22 @@
   --color-ink-900: hsl(var(--accent-hue) 25% 13%);
   --promo-color: var(--color-magenta-600);
 }
+[data-theme="rosa"] {
+  --color-magenta-400: #ee4b92;
+  --color-magenta-500: #e21870;
+  --color-magenta-600: #c41262;
+  --color-magenta-700: #a10e52;
+  --color-magenta-900: #6d0838;
+  --color-blush-50: #fff7fa;
+  --color-blush-100: #fdeef4;
+  --color-blush-200: #f6d5e4;
+  --color-header: #fdeef3;
+  --color-ink-500: #7a5362;
+  --color-ink-700: #5c3a48;
+  --color-ink-900: #2b1820;
+  --color-price: #c2185b;
+  --promo-color: #de2c5e;
+}
 [data-theme] { accent-color: var(--color-magenta-700); }
 .theme-preview { zoom: .46; }
 @media (max-width: 767px) { .theme-preview { zoom: .62; } }
@@ -373,7 +389,7 @@
   .admin-side-link { min-height: 48px; color: #ffffffc4; }
   .admin-side-link:hover { background: #ffffff0a; color: white; }
   .admin-side-active, .admin-side-active:hover { background: #ffffff12; box-shadow: inset 2px 0 #e4c98a; color: white; }
-  .admin-topbar { min-height: 72px; background: #fffcf2f2; border-bottom: 1px solid var(--color-blush-200); backdrop-filter: blur(16px); }
+  .admin-topbar { min-height: 72px; background: color-mix(in srgb, var(--color-blush-50) 92%, white); border-bottom: 1px solid var(--color-blush-200); backdrop-filter: blur(16px); }
   .admin-view-store, .admin-exit { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 10px 15px; border-radius: 11px; font-size: 11px; font-weight: 500; }
   .admin-view-store { border: 1px solid var(--color-blush-200); background: white; color: var(--color-magenta-700); }
   .admin-view-store:hover { background: var(--color-blush-100); }
@@ -849,4 +865,44 @@ body:has(.storefront-loader) { overflow: hidden; }
   }
   .footer-disclosure[open]::details-content { block-size: auto; opacity: 1; }
   .footer-toggle svg { transition: transform .28s ease; }
+}
+
+.account-action {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  text-align: left;
+  font-size: .875rem;
+}
+.account-action svg { flex-shrink: 0; color: var(--color-magenta-700); }
+.account-action:hover { background: var(--color-blush-50); }
+.account-action:disabled { opacity: .6; }
+
+.customer-account-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 20px;
+  margin-bottom: 20px;
+}
+.customer-account-layout { display: grid; align-items: start; gap: 20px; }
+.customer-account-sidebar { min-width: 0; overflow: hidden; background: white; border: 1px solid var(--color-blush-200); border-radius: 16px; }
+.customer-account-profile { display: flex; align-items: center; gap: 12px; padding: 16px; color: white; background: color-mix(in srgb, var(--color-magenta-900) 78%, #17131a); }
+.customer-account-shortcuts { display: flex; flex-wrap: wrap; gap: 4px; padding: 7px; }
+.customer-account-shortcuts .account-action[aria-current="page"] { background: var(--color-blush-100); color: var(--color-magenta-700); font-weight: 600; }
+.customer-orders-toolbar { display: grid; gap: 12px; padding-bottom: 12px; margin-bottom: 14px; border-bottom: 1px solid var(--color-blush-200); }
+.customer-orders-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.customer-orders-tools label:first-child { flex-basis: 160px; }
+.customer-orders-tools select { max-width: min(100%, 220px); }
+.customer-order { background: white; border: 1px solid var(--color-blush-200); border-radius: 16px; overflow: hidden; }
+.customer-order-heading { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px 12px; padding: 13px 16px; background: var(--color-blush-50); border-bottom: 1px solid var(--color-blush-100); }
+.customer-order-total { color: var(--color-magenta-700); font-size: .875rem; font-weight: 625; background: none; align-self: start; }
+@media (min-width: 900px) {
+  .customer-account-layout { grid-template-columns: minmax(225px, 255px) minmax(0, 1fr); gap: 28px; }
+  .customer-account-shortcuts { display: grid; }
+  .customer-orders-toolbar { grid-template-columns: minmax(0, 1fr) minmax(280px, .9fr); align-items: end; }
 }

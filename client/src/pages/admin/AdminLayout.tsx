@@ -2,7 +2,7 @@ import { ArrowLeft, ArrowUpRight, BarChart3, ChevronRight, ClipboardList, Eye, E
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AutoPrintOrders } from '../../components/admin/AutoPrintOrders';
-import { useShop } from '../../context/ShopContext';
+import { useHome, useShop } from '../../context/ShopContext';
 import { ApiError, apiSend } from '../../services/api';
 import type { DataResponse, SessionUser } from '../../types/catalog';
 
@@ -61,6 +61,7 @@ function SideLink({ link, onNavigate }: { link: AdminLink; onNavigate: () => voi
 }
 
 export function AdminLayout() {
+  const theme = useHome().data?.data.store.theme ?? 'rosa';
   const { user, authLoading, logout } = useShop();
   const navigate = useNavigate();
   const location = useLocation();
@@ -105,7 +106,7 @@ export function AdminLayout() {
   const current = links.find(link => link.end ? location.pathname === link.to : location.pathname.startsWith(link.to));
 
   return (
-    <div className="admin-shell min-h-screen text-ink-900">
+    <div data-theme={theme} className="admin-shell min-h-screen text-ink-900">
       <a href="#admin-content" className="admin-skip-link">Ir para o conteúdo</a>
       {menuOpen ? <button type="button" className="fixed inset-0 z-30 bg-ink-900/40 backdrop-blur-sm lg:hidden" aria-label="Fechar menu de navegação" onClick={() => setMenuOpen(false)} /> : null}
       <div className="lg:grid lg:min-h-screen lg:grid-cols-[272px_minmax(0,1fr)]">

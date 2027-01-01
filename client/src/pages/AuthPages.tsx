@@ -1,5 +1,6 @@
+import { AccountDetails } from './AccountDetails';
 import { orderStatusLabel } from '../utils/order-status';
-import { ArrowRight, ChevronRight, Eye, EyeOff, Heart, LogOut, Mail, Package, ShieldCheck, ShoppingBag, Sparkles, UserRound } from 'lucide-react';
+import { ArrowRight, ChevronRight, Eye, EyeOff, Heart, LogOut, Mail, Package, Search, ShieldCheck, ShoppingBag, Sparkles, UserRound } from 'lucide-react';
 import { LineThumb } from '../components/catalog/LineThumb';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState, type ReactNode } from 'react';
@@ -183,65 +184,66 @@ export function RegisterPage() {
 export function AccountPage() {
   const { user, authLoading, logout, favorites } = useShop();
   const orders = useMyOrders();
+  const [params] = useSearchParams();
+  const showDetails = params.get('secao') === 'dados';
   const navigate = useNavigate();
   const [exitError, setExitError] = useState('');
   const [leaving, setLeaving] = useState(false);
-  if (authLoading) return <main className="store-wrap py-16 text-ink-500" role="status">Carregando sua conta...</main>;
+  if (authLoading) return <main className="store-wrap py-12 text-ink-500" role="status">Carregando sua conta…</main>;
   if (!user) return <LoginPage />;
-  const displayName = user.name.trim().toLowerCase() === user.email.trim().toLowerCase() ? '' : user.name.trim();
-  const greetingName = displayName.split(/\s+/)[0];
-  const profileName = displayName || 'Sua conta Yo Beauty';
-  const initial = greetingName?.charAt(0).toUpperCase() || 'Y';
-  const list = orders.data?.data;
-  const confirmed = list?.filter(order => order.orderStatus !== 'CANCELLED').length;
+
+  const name = user.name.trim();
+  const displayName = name.includes('@') ? '' : name;
+  const initial = (displayName || user.email).charAt(0).toUpperCase() || 'Y';
+
+  async function signOut() {
+    setLeaving(true);
+    setExitError('');
+    try {
+      await logout();
+      navigate('/');
+    } catch {
+      setExitError('Não foi possível sair. Tente novamente.');
+      setLeaving(false);
+    }
+  }
 
   return (
-    <main className="account-page store-wrap py-8 sm:py-12">
-      <div className="account-welcome">
-        <div>
-          <p className="workspace-eyebrow"><Sparkles size={14} aria-hidden /> Seu cantinho na Yo Beauty</p>
-          <h1 className="type-title mt-3">{greetingName ? `Olá, ${greetingName}` : 'Que bom ter você aqui'}<span className="text-gold-700">.</span></h1>
-          <p className="mt-3 max-w-lg text-sm leading-6 text-ink-500">Seus pedidos, seus favoritos e tudo o que faz parte da sua rotina de beleza.</p>
-        </div>
-        <Link to="/produtos" className="account-shop-link">Explorar a loja <ArrowRight size={17} /></Link>
-      </div>
-      <div className="mt-8 grid items-start gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
-        <aside className="account-profile lg:sticky lg:top-[var(--store-header-offset,196px)]">
-          <div className="account-profile-top">
-            <span className="account-avatar" aria-hidden>{initial}</span>
-            <h2 className="mt-4 text-base font-semibold break-words">{profileName}</h2>
-            <p className="mt-1 break-all text-xs leading-5 text-ink-500">{user.email}</p>
+    <main className="customer-account store-wrap py-6 sm:py-9">
+      <header className="customer-account-heading">
+        <h1 className="type-title">Minha conta</h1>
+        <Link to="/produtos" className="text-link inline-flex min-h-11 items-center gap-2 text-sm">
+          Continuar comprando <ArrowRight size={16} aria-hidden />
+        </Link>
+      </header>
+
+      <div className="customer-account-layout">
+        <aside aria-label="Dados e atalhos da conta" className="customer-account-sidebar">
+          <div className="customer-account-profile">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white/15 text-lg font-semibold text-white" aria-hidden>{initial}</span>
+            <div className="min-w-0">
+              <h2 className="break-words text-sm font-semibold">{displayName || 'Dados da conta'}</h2>
+              <p className="mt-0.5 break-all text-xs text-white/85">{user.email}</p>
+            </div>
           </div>
-          <nav aria-label="Minha conta" className="account-navigation">
-            <a href="#meus-pedidos" className="account-nav-link"><Package size={17} /> Meus pedidos <ChevronRight size={15} className="ml-auto" /></a>
-            <Link to="/favoritos" className="account-nav-link"><Heart size={17} /> Meus favoritos <span className="ml-auto text-xs">{favorites.length}</span></Link>
-            {user.role === 'ADMIN' ? <Link to="/admin" className="account-nav-link"><UserRound size={17} /> Painel da loja <ChevronRight size={15} className="ml-auto" /></Link> : null}
+          <nav aria-label="Atalhos da conta" className="customer-account-shortcuts">
+            <Link to="/minha-conta" className="account-action" aria-current={showDetails ? undefined : 'page'}><Package size={17} aria-hidden /> Pedidos</Link>
+            <Link to="/minha-conta?secao=dados" className="account-action" aria-current={showDetails ? 'page' : undefined}><UserRound size={17} aria-hidden /> Dados pessoais</Link>
+            <Link to="/favoritos" className="account-action"><Heart size={17} aria-hidden /> Favoritos <span className="ml-auto text-xs text-ink-700">{favorites.length}</span></Link>
+            <Link to="/pagina/contato" className="account-action"><Mail size={17} aria-hidden /> Ajuda <ChevronRight size={15} className="ml-auto" aria-hidden /></Link>
+            {user.role === 'ADMIN' && <Link to="/admin" className="account-action"><UserRound size={17} aria-hidden /> Painel da loja <ChevronRight size={15} className="ml-auto" aria-hidden /></Link>}
           </nav>
-          <div className="border-t border-blush-100 p-4">
-            <button type="button" className="account-logout" disabled={leaving} onClick={async () => {
-              setLeaving(true); setExitError('');
-              try { await logout(); navigate('/'); }
-              catch { setExitError('Não foi possível sair. Tente novamente.'); setLeaving(false); }
-            }}><LogOut size={16} />{leaving ? 'Saindo...' : 'Sair da conta'}</button>
-            {exitError ? <p role="alert" className="mt-2 text-xs text-magenta-700">{exitError}</p> : null}
+          <div className="border-t border-blush-100 p-2">
+            <button type="button" className="account-action w-full" disabled={leaving} onClick={() => void signOut()}>
+              <LogOut size={17} aria-hidden /> {leaving ? 'Saindo…' : 'Sair da conta'}
+            </button>
+            {exitError && <p role="alert" className="px-3 pb-2 text-xs text-magenta-700">{exitError}</p>}
           </div>
         </aside>
-        <div className="min-w-0 space-y-6">
-          <div className="grid grid-cols-3 gap-2 sm:gap-4">
-            <AccountMetric label="Pedidos recentes" value={list ? String(list.length) : '—'} icon={ShoppingBag} />
-            <AccountMetric label="Confirmados" value={confirmed == null ? '—' : String(confirmed)} icon={Package} />
-            <AccountMetric label="Favoritos" value={String(favorites.length)} icon={Heart} />
-          </div>
-          <OrdersPreview orders={orders} />
-          <div className="account-help"><Mail size={20} className="shrink-0 text-magenta-600" /><div><p className="text-sm font-semibold text-ink-900">Podemos te ajudar?</p><p className="mt-1 text-xs leading-5 text-ink-500">Fale com a gente para tirar dúvidas sobre sua compra.</p></div><Link to="/pagina/contato" className="ml-auto shrink-0 text-sm font-semibold text-magenta-700">Contato <ArrowRight size={15} className="inline" /></Link></div>
-        </div>
+        {showDetails ? <AccountDetails key={user.id} user={user} /> : <OrdersPreview orders={orders} />}
       </div>
     </main>
   );
-}
-
-function AccountMetric({ label, value, icon: Icon }: { label: string; value: string; icon: typeof Heart }) {
-  return <div className="account-metric"><Icon size={18} aria-hidden /><p className="mt-3 text-2xl font-semibold tracking-tight text-ink-900">{value}</p><p className="mt-1 text-[10px] leading-4 text-ink-500 sm:text-xs">{label}</p></div>;
 }
 
 function formatOrderDate(value: string) {
@@ -276,40 +278,102 @@ export function OrdersPage() {
 
 function OrdersPreview({ orders }: { orders: ReturnType<typeof useMyOrders> }) {
   const list = orders.data?.data ?? [];
+  const [filter, setFilter] = useState('all');
+  const [search, setSearch] = useState('');
+  const statuses = [...new Set(list.map(order => order.orderStatus))];
+  const currentFilter = statuses.includes(filter) ? filter : 'all';
+  const normalize = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('pt-BR');
+  const term = normalize(search.trim());
+  const visible = list.filter(order => {
+    const matchesStatus = currentFilter === 'all' || order.orderStatus === currentFilter;
+    const matchesSearch = !term || [order.orderNumber, ...order.items.map(item => item.name)].some(value => normalize(value).includes(term));
+    return matchesStatus && matchesSearch;
+  });
+
   return (
-    <section id="meus-pedidos" className="account-orders scroll-mt-40">
-      <div className="mb-5 flex items-end justify-between gap-3">
-        <div><p className="workspace-eyebrow mb-2">Acompanhe por aqui</p><h2 className="type-section !text-3xl">Meus pedidos</h2></div>
-        {list.length > 0 ? <p className="text-sm text-ink-500">{list.length === 1 ? '1 pedido' : `${list.length} pedidos`}</p> : null}
-      </div>
-      {orders.isLoading ? <p className="text-sm text-ink-500">Carregando pedidos...</p> : null}
-      {orders.isError ? <div role="alert" className="rounded-2xl bg-blush-50 p-5 text-sm text-magenta-700">Não foi possível carregar os pedidos. <button type="button" className="font-semibold underline" onClick={() => void orders.refetch()}>Tentar novamente</button></div> : null}
-      {!orders.isLoading && !orders.isError && list.length === 0 ? (
-        <div className="rounded-[1.75rem] border border-blush-200 bg-blush-50 px-6 py-10 text-center">
-          <span className="empty-state-icon"><ShoppingBag size={28} strokeWidth={1.3} /></span><h3 className="type-product mt-5">Seu próximo favorito está esperando</h3>
-          <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-ink-500">Você ainda não tem pedidos. Assim que registrar uma compra, os detalhes aparecem neste espaço.</p>
-          <Link to="/produtos" className="btn-cart mx-auto mt-5 max-w-xs">Ver produtos</Link>
+    <section id="meus-pedidos" aria-labelledby="account-orders-title" className="min-w-0 scroll-mt-40">
+      <div className="customer-orders-toolbar">
+        <div>
+          <h2 id="account-orders-title" className="text-2xl font-semibold tracking-tight">Meus pedidos</h2>
+          {orders.data && <p className="mt-0.5 text-sm text-ink-700">{list.length} {list.length === 1 ? 'pedido registrado' : 'pedidos registrados'}</p>}
         </div>
-      ) : null}
-      {list.length > 0 ? (
-        <ul className="space-y-3">
-          {list.map((order) => (
-            <li key={order.id}>
-              <Link to={`/pedido/${order.id}`} className="account-order-card block rounded-2xl border border-blush-200/70 bg-white p-4 transition hover:border-magenta-400 hover:shadow-sm sm:p-5">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="font-medium text-ink-900">{order.orderNumber}</p>
-                    <p className="mt-1 text-xs text-ink-500">{formatOrderDate(order.createdAt)}</p><span className={`order-status mt-3 ${order.orderStatus === 'CANCELLED' ? 'order-status-muted' : order.orderStatus !== 'CANCELLED' ? 'order-status-paid' : ''}`}>{orderStatusLabel[order.orderStatus] ?? order.orderStatus}</span>
+        {list.length > 0 && (
+          <div className="customer-orders-tools">
+            <label className="relative min-w-0 flex-1">
+              <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-500" aria-hidden />
+              <input type="search" aria-label="Buscar por produto ou número do pedido" placeholder="Buscar pedido" className="field min-h-11 bg-white pl-9" value={search} onChange={event => setSearch(event.target.value)} />
+            </label>
+            {statuses.length > 1 && (
+              <label className="min-w-0">
+                <span className="sr-only">Status</span>
+                <select aria-label="Status do pedido" className="field min-h-11 min-w-0 bg-white" value={currentFilter} onChange={event => setFilter(event.target.value)}>
+                  <option value="all">Todos</option>
+                  {statuses.map(status => <option key={status} value={status}>{orderStatusLabel[status] ?? status}</option>)}
+                </select>
+              </label>
+            )}
+          </div>
+        )}
+      </div>
+
+      {orders.isLoading && <p role="status" className="rounded-2xl border border-blush-200 bg-white p-5 text-sm text-ink-700">Carregando seus pedidos…</p>}
+      {orders.isError && (
+        <div role="alert" className="rounded-2xl border border-blush-200 bg-white p-5 text-sm">
+          <p>Não foi possível carregar os pedidos.</p>
+          <button type="button" className="page-button mt-3" onClick={() => void orders.refetch()}>Tentar novamente</button>
+        </div>
+      )}
+      {orders.isSuccess && list.length === 0 && (
+        <div className="rounded-2xl border border-blush-200 bg-white p-6 sm:p-8">
+          <ShoppingBag size={24} className="text-magenta-700" aria-hidden />
+          <h3 className="mt-3 text-lg font-semibold">Você ainda não tem pedidos</h3>
+          <p className="mt-1 text-sm leading-6 text-ink-700">Suas compras aparecerão aqui assim que um pedido for registrado.</p>
+          <Link to="/produtos" className="btn-cart mt-4 max-w-48">Explorar produtos</Link>
+        </div>
+      )}
+      {orders.isSuccess && list.length > 0 && visible.length === 0 && (
+        <div className="rounded-xl border border-blush-200 bg-white p-5">
+          <p role="status" className="text-sm">Nenhum pedido corresponde à busca.</p>
+          <button type="button" className="text-link min-h-11 text-sm" onClick={() => { setSearch(''); setFilter('all'); }}>Limpar filtros</button>
+        </div>
+      )}
+      {visible.length > 0 && (
+        <ul className="grid gap-3">
+          {visible.map(order => {
+            const status = order.orderStatus;
+            const statusClass = ['PAID_AWAITING_PROCESSING', 'DELIVERED'].includes(status)
+              ? 'order-status-paid'
+              : status === 'CANCELLED' ? 'order-status-muted' : '';
+
+            return (
+              <li key={order.id}>
+                <article className="customer-order">
+                  <header className="customer-order-heading">
+                    <div className="min-w-0">
+                      <h3 className={`order-status text-xs ${statusClass}`}>{orderStatusLabel[status] ?? status}</h3>
+                      <p className="mt-1 break-words text-xs text-ink-700">Pedido {order.orderNumber} · {formatOrderDate(order.createdAt)}</p>
+                    </div>
+                    <span className="customer-order-total">{formatBRL(order.totalCents)}</span>
+                  </header>
+                  {order.items.length > 0 && (
+                    <div className="flex items-center gap-3 px-4 py-3 sm:px-5">
+                      <div className="flex shrink-0 gap-1.5 [&>span]:size-12 [&>span]:rounded-lg [&>span]:p-0.5 sm:[&>span]:size-16">
+                        {order.items.slice(0, 2).map(item => <LineThumb key={item.id} name={item.name} imageUrl={item.imageUrl} categorySlug={item.categorySlug} />)}
+                      </div>
+                      <p className="min-w-0 break-words text-sm leading-5 text-ink-700">{orderItemsText(order.items)}</p>
+                    </div>
+                  )}
+                  <div className="flex justify-end border-t border-blush-100 px-4 py-1 sm:px-5">
+                    <Link to={`/pedido/${order.id}`} className="text-link inline-flex min-h-11 items-center gap-2 text-sm font-semibold" aria-label={`Ver detalhes do pedido ${order.orderNumber}`}>
+                      Ver detalhes <ArrowRight size={15} aria-hidden />
+                    </Link>
                   </div>
-                  <p className="shrink-0 font-semibold text-price">{formatBRL(order.totalCents)}</p>
-                </div>
-                {order.items.length > 0 ? <div className="mt-4 flex items-center gap-3 border-t border-blush-100 pt-4"><div className="flex shrink-0 -space-x-3">{order.items.slice(0, 2).map(item => <LineThumb key={item.id} name={item.name} imageUrl={item.imageUrl} categorySlug={item.categorySlug} />)}</div><p className="min-w-0 text-xs leading-5 text-ink-700">{orderItemsText(order.items)}</p></div> : null}
-                <p className="mt-4 inline-flex items-center gap-2 text-xs font-semibold text-magenta-700">Ver detalhes do pedido <ArrowRight size={14} /></p>
-              </Link>
-            </li>
-          ))}
+                </article>
+              </li>
+            );
+          })}
         </ul>
-      ) : null}
+      )}
     </section>
   );
 }

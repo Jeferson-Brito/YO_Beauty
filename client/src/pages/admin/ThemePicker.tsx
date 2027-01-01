@@ -30,7 +30,7 @@ export function ThemePicker({ current }: { current: string }) {
     try {
       await apiSend('/api/admin/settings/theme', 'PATCH', { theme: candidate });
       await Promise.all([client.invalidateQueries({ queryKey: ['admin', 'settings'] }), client.invalidateQueries({ queryKey: ['home'] })]);
-      setSuccess('Cor ' + candidate + ' aplicada à loja. Tudo salvo.');
+      setSuccess('Cor ' + candidate + ' aplicada à loja e ao painel.');
       dialog.current?.close();
     } catch (err) {
       setError(err instanceof ApiError && [401,403].includes(err.status)
