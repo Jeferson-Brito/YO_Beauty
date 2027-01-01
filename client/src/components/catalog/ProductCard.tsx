@@ -1,3 +1,5 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { productDetailQuery } from './productDetailQuery';
 import { StarRow } from './ProductReviews';
 import { Check, Heart, ShoppingBag } from 'lucide-react';
 import { useRef, useState } from 'react';
@@ -8,6 +10,7 @@ import type { ProductCard as ProductCardData } from '../../types/catalog';
 import { formatBRL } from '../../utils/money';
 
 export function ProductCard({ product }: { product: ProductCardData }) {
+  const queryClient = useQueryClient();
   const { addToCart, isFavorite, toggleFavorite } = useShop();
   const [notice, setNotice] = useState('');
   const feedbackTimer = useRef<number>(undefined);
@@ -16,6 +19,15 @@ export function ProductCard({ product }: { product: ProductCardData }) {
   const onSale = product.salePriceCents != null && product.salePriceCents < product.priceCents;
   const discount = onSale ? Math.floor((product.priceCents - product.effectivePriceCents) * 100 / product.priceCents) : 0;
   const category = product.categories.find((item) => item.isPrimary) ?? product.categories[0];
+
+  const prefetch = () => void queryClient.prefetchQuery(productDetailQuery(product.slug));
+  const productLink = {
+    to: `/produto/${product.slug}`,
+    state: { product },
+    onPointerEnter: prefetch,
+    onPointerDown: prefetch,
+    onFocus: prefetch,
+  };
 
   function add() {
     if (!product.inStock) return;
@@ -40,7 +52,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
         </button>
         {onSale ? <span className="absolute top-1.5 left-1.5 z-10 rounded-full bg-magenta-500 px-2 py-0.5 text-[11px] font-semibold tracking-wide text-white uppercase">{discount > 0 ? discount + '% OFF' : 'Oferta'}</span> : null}
         {!onSale && product.isNewArrival ? <span className="absolute top-1.5 left-1.5 z-10 rounded-full bg-ink-700 px-2 py-0.5 text-[11px] font-semibold tracking-wide text-white uppercase">Novo</span> : null}
-        <Link to={`/produto/${product.slug}`} className="product-photo block overflow-hidden rounded-2xl bg-blush-50/50">
+        <Link {...productLink} className="product-photo block overflow-hidden rounded-2xl bg-blush-50/50">
           <div className="aspect-square p-2">
             <BrandArt slug={category?.slug} label={product.name} imageUrl={product.coverImageUrl} alt={product.name} fit="contain" />
           </div>
@@ -48,7 +60,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
       </div>
       <p className="mt-3 truncate text-[11px] font-semibold tracking-[0.07em] text-ink-500 uppercase">{category?.name || 'Yo Beauty'}</p>
       <h3 className="mt-1 line-clamp-2 min-h-10 font-sans text-sm leading-5 font-semibold text-ink-900 sm:text-base sm:leading-5">
-        <Link to={`/produto/${product.slug}`} className="transition group-hover:text-magenta-600">{product.name}</Link>
+        <Link {...productLink} className="transition group-hover:text-magenta-600">{product.name}</Link>
       </h3>
       <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-ink-500">
         <StarRow value={average ?? 0} size={14} label={average == null ? 'Sem nota' : 'Nota ' + average.toLocaleString('pt-BR') + ' de 5'} />
@@ -62,7 +74,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
         <p className="mb-3 text-xs text-ink-500">{product.inStock ? 'Disponível para compra' : 'Indisponível no momento'}</p>
       )}
       {product.inStock && product.variants?.length ? (
-        <Link to={`/produto/${product.slug}`} className="product-add btn-cart mt-auto text-center">Escolher opções</Link>
+        <Link {...productLink} className="product-add btn-cart mt-auto text-center">Escolher opções</Link>
       ) : <button
         type="button"
         className="product-add cart-feedback-button mt-auto inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-magenta-700 px-2 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-45"

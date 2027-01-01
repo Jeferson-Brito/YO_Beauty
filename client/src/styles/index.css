@@ -493,55 +493,85 @@
 /* Selo de carregamento vetorial baseado na arte circular da marca. */
 .brand-loader-screen { position: relative; isolation: isolate; background: radial-gradient(ellipse at 50% 47%, #fffaf0 0%, var(--color-blush-50) 38%, var(--color-blush-100) 74%); }
 .brand-loader-screen::before { content: ""; position: absolute; z-index: -1; width: min(100vw, 850px); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, #f3dfba35, color-mix(in srgb, var(--color-blush-200) 0%, transparent) 68%); animation: loader-ambient 2.5s ease-in-out infinite alternate; }
-.brand-loader { position: relative; display: grid; place-items: center; width: min(92vw, 520px); animation: loader-arrive .65s cubic-bezier(.2,.8,.2,1) both; }
-.brand-loader-mark { display: block; width: min(88vw, 500px); overflow: visible; animation: loader-finish-glow .6s 2.4s ease-in-out both; }
-.brand-loader-ring-shadow, .brand-loader-ring, .brand-loader-ring-inner, .brand-loader-rule,
-.brand-loader-crown, .brand-loader-crown-base, .brand-loader-swash-shadow, .brand-loader-swash, .brand-loader-heart {
-  fill: none; stroke: url(#brand-gold); stroke-linecap: round; stroke-linejoin: round;
-  stroke-dasharray: 1; stroke-dashoffset: 1;
-  animation: loader-draw 2.55s cubic-bezier(.42,0,.25,1) forwards;
+.brand-loader-mark {
+  display: block;
+  width: min(78vw, 470px);
+  max-height: 76dvh;
+  animation: loader-mark-arrive .75s cubic-bezier(.18,.8,.25,1) both, loader-finish-glow .55s 2.32s ease-in-out both;
 }
-.brand-loader-ring-shadow { stroke-width: 8; opacity: .2; animation-delay: .04s; }
-.brand-loader-ring { stroke-width: 5; animation-delay: .04s; }
-.brand-loader-ring-inner { stroke-width: 1.7; opacity: .8; animation-delay: .08s; }
-.brand-loader-ring-glint { fill: none; stroke: #fff4c8; stroke-width: 8; stroke-linecap: round; stroke-dasharray: .07 .93; stroke-dashoffset: 1; opacity: 0; animation: loader-glint 1.7s 1.1s ease-in-out 1 forwards; filter: drop-shadow(0 0 7px #d6ab5b); }
-.brand-loader-crown-shadow { fill: #85591f; opacity: .16; }
-.brand-loader-crown { fill: url(#brand-gold-light); stroke: url(#brand-gold); stroke-width: 5; stroke-dasharray: 1; stroke-dashoffset: 1; animation: loader-draw 1.25s .35s ease forwards; }
-.brand-loader-crown-base { stroke-width: 5; stroke-dasharray: 1; stroke-dashoffset: 1; animation: loader-draw .5s 1.55s ease forwards; }
-.brand-loader-crown-jewel { fill: url(#brand-gold-light); stroke: #a9762e; stroke-width: 3; opacity: 0; animation: loader-jewel .42s 1.35s cubic-bezier(.2,.8,.2,1) forwards; transform-box: fill-box; transform-origin: center; }
-.brand-loader-y, .brand-loader-o, .brand-loader-beauty, .brand-loader-tagline {
-  fill: url(#brand-gold); font-family: var(--font-sans);
-  opacity: 0; animation: loader-letter .6s ease-out forwards;
+.brand-loader-ring-reveal, .brand-loader-flourish-reveal {
+  fill: none;
+  stroke: white;
+  stroke-width: 35;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: loader-ring-reveal 1.45s cubic-bezier(.3,.74,.38,1) forwards;
 }
-.brand-loader-y { font-size: 280px; font-weight: 550; letter-spacing: -18px; animation-delay: .75s; }
-.brand-loader-o { font-size: 280px; font-weight: 550; letter-spacing: -18px; animation-delay: .95s; }
-.brand-loader-swash-shadow { stroke: #6b451b; stroke-width: 9; opacity: .17; stroke-dasharray: 1; stroke-dashoffset: 1; animation: loader-draw 1.2s 1.1s ease forwards; }
-.brand-loader-swash { stroke-width: 5; stroke-dasharray: 1; stroke-dashoffset: 1; animation: loader-draw 1.2s 1.1s ease forwards; }
-.brand-loader-beauty { font-size: 155px; font-weight: 500; animation-delay: 1.65s; }
-.brand-loader-rule { stroke-width: 5; stroke-dasharray: 1; stroke-dashoffset: 1; animation: loader-draw .5s 2.05s ease forwards; }
-.brand-loader-heart { stroke-width: 6; stroke-dasharray: 1; stroke-dashoffset: 1; animation: loader-draw .4s 2.35s ease forwards; }
-.brand-loader-tagline { font-family: "DM Sans Variable", sans-serif; font-size: 25px; letter-spacing: 1.2px; animation-delay: 2.58s; animation-duration: .35s; }
-.brand-loader-sparkle, .brand-loader-dust { fill: url(#brand-gold-light); opacity: 0; transform-box: fill-box; transform-origin: center; animation: loader-twinkle 1.15s ease-in-out 1; }
-.sparkle-one { animation-delay: .35s; }
-.sparkle-two { animation-delay: .7s; }
-.sparkle-three { animation-delay: 1s; }
-.dust-one { animation-delay: .55s; }
-.dust-two { animation-delay: .85s; }
-@keyframes loader-draw { to { stroke-dashoffset: 0; } }
-@keyframes loader-arrive { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: scale(1); } }
+.brand-loader-flourish-reveal {
+  stroke-width: 30;
+  animation-duration: .85s;
+  animation-delay: 1.05s;
+}
+.brand-loader-shine { filter: brightness(1.65) saturate(.82); opacity: .65; }
+.brand-loader-shine-band { animation: loader-shine-sweep .72s 2.14s cubic-bezier(.22,.61,.36,1) both; }
+.brand-loader-piece {
+  fill: white;
+  opacity: 0;
+  transform-box: fill-box;
+  animation: loader-piece-reveal .54s ease-out forwards;
+}
+.brand-loader-crown-reveal { animation-delay: .38s; }
+.brand-loader-initials-reveal { animation-delay: .78s; }
+.brand-loader-name-reveal { animation-delay: 1.23s; }
+.brand-loader-signature-reveal { animation-delay: 1.72s; }
+.brand-loader-complete { animation-delay: 2.11s; animation-duration: .28s; }
+@keyframes loader-mark-arrive {
+  from { opacity: 0; transform: translateY(14px) scale(.93); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes loader-shine-sweep {
+  from { transform: translateX(0) skewX(-18deg); }
+  to { transform: translateX(1590px) skewX(-18deg); }
+}
+.brand-loader-ring-light {
+  fill: none;
+  stroke: #fff0b5;
+  stroke-width: 10;
+  stroke-linecap: round;
+  stroke-dasharray: .026 .974;
+  filter: drop-shadow(0 0 10px #fbc653);
+  animation: loader-ring-light 1.45s cubic-bezier(.3,.74,.38,1) both;
+}
+.brand-loader-star {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  filter: drop-shadow(0 0 7px #ffc34f);
+  animation: loader-star-light .43s ease-out both;
+}
+.brand-loader-star-crown { animation-delay: .87s; }
+.brand-loader-star-heart { animation-delay: 1.83s; }
+.brand-loader-star-rim { animation-delay: 2.5s; }
+@keyframes loader-ring-light {
+  0% { stroke-dashoffset: .012; opacity: 0; }
+  15% { opacity: .82; }
+  85% { opacity: .65; }
+  100% { stroke-dashoffset: -.988; opacity: 0; }
+}
+@keyframes loader-star-light {
+  0% { opacity: 0; transform: scale(.35) rotate(-15deg); }
+  38% { opacity: .88; transform: scale(1.18) rotate(8deg); }
+  100% { opacity: 0; transform: scale(.65) rotate(15deg); }
+}
+@keyframes loader-ring-reveal { to { stroke-dashoffset: 0; } }
+@keyframes loader-piece-reveal { to { opacity: 1; } }
 @keyframes loader-ambient { from { transform: scale(.86); opacity: .55; } to { transform: scale(1.08); opacity: 1; } }
-@keyframes loader-glint { 0% { stroke-dashoffset: 1; opacity: 0; } 20% { opacity: .9; } 80% { opacity: .65; } 100% { stroke-dashoffset: -1; opacity: 0; } }
-@keyframes loader-finish-glow { 0%, 100% { filter: drop-shadow(0 0 0 #e6c47700); } 50% { filter: drop-shadow(0 0 18px #d9ae5c70); } }
-@keyframes loader-twinkle { 0%, 100% { opacity: 0; transform: scale(.35) rotate(-18deg); } 45%, 65% { opacity: .95; transform: scale(1) rotate(0); } }
-@keyframes loader-letter { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
-@keyframes loader-jewel { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: scale(1); } }
+@keyframes loader-finish-glow { 50% { filter: drop-shadow(0 0 12px #d9ae5c65); } }
 @media (prefers-reduced-motion: reduce) {
-  .brand-loader-ring-shadow, .brand-loader-ring, .brand-loader-ring-inner, .brand-loader-rule,
-  .brand-loader-crown, .brand-loader-crown-base, .brand-loader-swash-shadow, .brand-loader-swash, .brand-loader-heart {
-    stroke-dashoffset: 0; animation: none;
-  }
-  .brand-loader-crown-jewel, .brand-loader-y, .brand-loader-o, .brand-loader-beauty, .brand-loader-tagline { opacity: 1; animation: none; }
-  .brand-loader-ring-glint, .brand-loader-sparkle, .brand-loader-dust, .brand-loader, .brand-loader-mark, .brand-loader-screen::before { animation: none; opacity: 1; }
+  .brand-loader-ring-reveal, .brand-loader-piece, .brand-loader-mark, .brand-loader-screen::before { animation: none; }
+  .brand-loader-shine, .brand-loader-flourish-reveal, .brand-loader-ring-light, .brand-loader-star { display: none; }
+  .brand-loader-complete { opacity: 1; }
 }
 
 /* Keep fields readable on phones and tablets. */

@@ -1,9 +1,10 @@
+import { productDetailQuery } from '../components/catalog/productDetailQuery';
 import { SponsoredBanner } from '../components/catalog/SponsoredBanner';
 import { useQuery } from '@tanstack/react-query';
 import { readPage } from '../components/catalog/Pagination';
 import { Check, Heart, Share2, ShieldCheck, Truck, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { stockLimitMessage } from '../components/catalog/LineThumb';
 import { ProductCard } from '../components/catalog/ProductCard';
 import { ProductListing, readProductSort, type ProductSort } from '../components/catalog/ProductListing';
@@ -12,7 +13,7 @@ import { BrandArt } from '../components/visuals/BrandArt';
 import { useHome, useShop } from '../context/ShopContext';
 import { track } from '../services/analytics';
 import { apiGet } from '../services/api';
-import type { CategoryDetail, ListResponse, ProductCard as Product, ProductDetail } from '../types/catalog';
+import type { CategoryDetail, ListResponse, ProductCard as Product } from '../types/catalog';
 import { formatBRL } from '../utils/money';
 
 function writeSort(params: URLSearchParams, sort: ProductSort) {
@@ -179,10 +180,13 @@ export function ProductPage() {
   const [photoIndex, setPhotoIndex] = useState(0);
   const [photoRotationPaused, setPhotoRotationPaused] = useState(false);
   const photoDialog = useRef<HTMLDialogElement>(null);
+  const preview = (useLocation().state as { product?: Product } | null)?.product;
   const product = useQuery({
-    queryKey: ['product', slug],
-    queryFn: () => apiGet<{ data: ProductDetail }>(`/api/products/${slug}`),
+    ...productDetailQuery(slug),
     enabled: Boolean(slug),
+    placeholderData: preview?.slug === slug
+      ? { data: { ...preview, images: [], description: '', availableQuantity: 0 } }
+      : undefined,
   });
   const item = product.data?.data;
   const category = item?.categories.find((entry) => entry.isPrimary) ?? item?.categories[0];
@@ -192,9 +196,9 @@ export function ProductPage() {
     queryFn: () => apiGet<ListResponse<Product>>(`/api/products?pageSize=8&sort=name${category ? '&category=' + encodeURIComponent(category.slug) : ''}`),
   });
   useEffect(() => {
-    if (!item) return;
+    if (!item || product.isPlaceholderData) return;
     track('product_view', { path: `/produto/${item.slug}`, productId: item.id });
-  }, [item]);
+  }, [item, product.isPlaceholderData]);
   useEffect(() => {
     setQuantity(1);
     setNotice('');
@@ -263,7 +267,7 @@ export function ProductPage() {
   }
 
   function add(goToCheckout = false) {
-    if (!item?.inStock) return;
+    if (product.isPlaceholderData || !item?.inStock) return;
     if (inCart + quantity > item.availableQuantity) {
       setNotice(stockLimitMessage(item.availableQuantity));
       return;
@@ -307,7 +311,7 @@ export function ProductPage() {
           <div className="product-main-photo relative mx-auto w-full min-w-0 max-w-lg overflow-hidden rounded-[28px] border border-blush-200 bg-blush-50 lg:max-w-none">
             <div key={activePhoto?.imageUrl ?? item.id} className="product-photo-frame aspect-square">
               {activePhoto ? (
-                <BrandArt slug={category?.slug} label={item.name} imageUrl={activePhoto.imageUrl} alt={activePhoto.altText || item.name} fit="contain" />
+                <BrandArt slug={category?.slug} label={item.name} imageUrl={activePhoto.imageUrl} alt={activePhoto.altText || item.name} fit="contain" priority />
               ) : (
                 <BrandArt slug={category?.slug} label={item.name} alt={item.name} />
               )}
@@ -391,7 +395,7 @@ export function ProductPage() {
             </fieldset>
           ))}
           {hasVariants && (
-            <button type="button" className="btn-cart mt-4 min-h-11 min-[720px]:hidden" disabled={!item.inStock || !!missing} onClick={() => add(true)}>
+            <button type="button" className="btn-cart mt-4 min-h-11 min-[720px]:hidden" disabled={product.isPlaceholderData || !item.inStock || !!missing} onClick={() => add(true)}>
             {!item.inStock ? 'Sem estoque' : missing ? 'Escolha ' + missing.name : 'Comprar agora'}
           </button>
           )}
@@ -404,12 +408,12 @@ export function ProductPage() {
               <span>{home.data.data.store.freeShippingMessage}</span>
             </p>
           )}
-          <p className="mt-3 text-sm font-semibold text-magenta-700">{stockLabel}</p>
+          <p className="mt-3 text-sm font-semibold text-magenta-700">{product.isPlaceholderData ? 'Consultando disponibilidade…' : stockLabel}</p>
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <div className="flex h-11 items-center rounded-full border border-blush-200">
               <button type="button" className="grid h-11 w-11 place-items-center text-lg text-ink-700 transition hover:bg-blush-100" aria-label="Diminuir quantidade" onClick={() => { setNotice(''); setQuantity((value) => Math.max(1, value - 1)); }}>−</button>
               <span className="min-w-8 px-1 text-center text-sm font-semibold" aria-live="polite">{quantity}</span>
-              <button type="button" className="grid h-11 w-11 place-items-center text-lg text-ink-700 transition hover:bg-blush-100" aria-label="Aumentar quantidade" onClick={increase}>+</button>
+              <button type="button" className="grid h-11 w-11 place-items-center text-lg text-ink-700 transition hover:bg-blush-100" aria-label="Aumentar quantidade" disabled={product.isPlaceholderData} onClick={increase}>+</button>
             </div>
             <button
               type="button"
@@ -422,10 +426,10 @@ export function ProductPage() {
             </button>
           </div>
           <div className="mt-4 grid gap-2">
-            <button type="button" className={`btn-cart min-h-11 ${hasVariants ? 'max-[719px]:hidden' : ''}`} disabled={!item.inStock || !!missing} onClick={() => add(true)}>
+            <button type="button" className={`btn-cart min-h-11 ${hasVariants ? 'max-[719px]:hidden' : ''}`} disabled={product.isPlaceholderData || !item.inStock || !!missing} onClick={() => add(true)}>
               Comprar agora
             </button>
-            <button type="button" className="btn-cart cart-feedback-button product-cart-secondary min-h-11 w-full" disabled={!item.inStock || !!missing} onClick={() => add()}>
+            <button type="button" className="btn-cart cart-feedback-button product-cart-secondary min-h-11 w-full" disabled={product.isPlaceholderData || !item.inStock || !!missing} onClick={() => add()}>
               {notice === 'Adicionado ao carrinho' && <span key={'ring-' + confirmation} className="cart-feedback-ring" aria-hidden />}
               {notice === 'Adicionado ao carrinho' && <Check key={confirmation} className="cart-confirmation mr-2 shrink-0" size={18} aria-hidden />}
               {!item.inStock ? 'Sem estoque' : missing ? 'Escolha ' + missing.name : 'Adicionar ao carrinho'}

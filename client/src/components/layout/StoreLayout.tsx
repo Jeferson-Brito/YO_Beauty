@@ -288,6 +288,7 @@ function SiteHeader({ categories }: { categories: { name: string; slug: string }
                     <li key={product.id}>
                       <Link
                         to={`/produto/${product.slug}`}
+                        state={{ product }}
                         className="flex items-center gap-3 px-3 py-2 text-sm text-ink-900 transition hover:bg-blush-50"
                         onClick={closeSuggestions}
                       >

@@ -7,12 +7,13 @@ type ArtProps = {
   alt?: string;
   className?: string;
   fit?: 'cover' | 'contain';
+  priority?: boolean;
 };
 
-export function BrandArt({ label, imageUrl, alt, className = '', fit = 'cover' }: ArtProps) {
+export function BrandArt({ label, imageUrl, alt, className = '', fit = 'cover', priority = false }: ArtProps) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   if (imageUrl && failedUrl !== imageUrl) {
-    return <img src={imageUrl} alt={alt ?? label} loading="lazy" decoding="async" onError={() => setFailedUrl(imageUrl)} className={`h-full w-full ${fit === 'contain' ? 'object-contain' : 'object-cover'} ${className}`} />;
+    return <img src={imageUrl} alt={alt ?? label} loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : undefined} decoding="async" onError={() => setFailedUrl(imageUrl)} className={`h-full w-full ${fit === 'contain' ? 'object-contain' : 'object-cover'} ${className}`} />;
   }
 
   return (

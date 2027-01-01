@@ -1,49 +1,51 @@
+import { useId } from 'react';
+
+const logoUrl = '/brand/logo-carregamento.png';
+const ring = 'M474.5 10.5a464 468 0 1 1 0 936a464 468 0 1 1 0-936';
+const flourish = 'M109 521C82 471 167 393 264 408C389 410 509 506 609 523C687 540 751 515 817 478C858 455 907 419 893 400C879 378 854 403 838 422C834 396 822 377 806 387C780 402 805 453 817 475';
+
 export function BrandLoadingMark() {
+  const id = useId();
+  const revealId = id + '-reveal';
+  const shineId = id + '-shine';
+  const gradientId = id + '-gradient';
+
   return (
-    <div className="brand-loader" role="status" aria-label="Carregando Yo Beauty">
-      <svg className="brand-loader-mark" viewBox="0 0 1000 1000" aria-hidden="true">
-        <defs>
-          <linearGradient id="brand-gold" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#f0d38b" />
-            <stop offset=".22" stopColor="#b47d2d" />
-            <stop offset=".48" stopColor="#edcc78" />
-            <stop offset=".7" stopColor="#9c6924" />
-            <stop offset="1" stopColor="#e8c26d" />
-          </linearGradient>
-          <linearGradient id="brand-gold-light" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#f6dfa1" />
-            <stop offset=".5" stopColor="#bb883c" />
-            <stop offset="1" stopColor="#e6c477" />
-          </linearGradient>
-        </defs>
+    <svg className="brand-loader-mark" viewBox="0 0 949 957" aria-hidden="true">
+      <defs>
+        <mask id={revealId} maskUnits="userSpaceOnUse" x="0" y="0" width="949" height="957">
+          <path className="brand-loader-ring-reveal" pathLength="1"
+            d={ring} />
+          <rect className="brand-loader-piece brand-loader-crown-reveal" x="345" y="59" width="260" height="162" />
+          <rect className="brand-loader-piece brand-loader-initials-reveal" x="96" y="244" width="808" height="372" />
 
-        <circle className="brand-loader-ring-shadow" pathLength="1" cx="500" cy="500" r="474" />
-        <circle className="brand-loader-ring" pathLength="1" cx="500" cy="500" r="464" />
-        <circle className="brand-loader-ring-inner" pathLength="1" cx="500" cy="500" r="455" />
-        <circle className="brand-loader-ring-glint" pathLength="1" cx="500" cy="464" r="464" />
-
-        <path className="brand-loader-sparkle sparkle-one" d="m250 325 9 22 22 9-22 9-9 22-9-22-22-9 22-9Z" />
-        <path className="brand-loader-sparkle sparkle-two" d="m752 402 7 18 18 7-18 7-7 18-7-18-18-7 18-7Z" />
-        <path className="brand-loader-sparkle sparkle-three" d="m710 665 6 14 14 6-14 6-6 14-6-14-14-6 14-6Z" />
-        <circle className="brand-loader-dust dust-one" cx="278" cy="620" r="5" />
-        <circle className="brand-loader-dust dust-two" cx="735" cy="330" r="4" />
-        <path className="brand-loader-crown-shadow" d="M390 224 365 131 445 188 500 83 557 188 637 131 611 224Z" />
-        <path className="brand-loader-crown" pathLength="1" d="M390 219 365 131 445 188 500 83 557 188 637 131 611 219Z" />
-        <circle className="brand-loader-crown-jewel" cx="365" cy="130" r="12" />
-        <circle className="brand-loader-crown-jewel" cx="500" cy="80" r="14" />
-        <circle className="brand-loader-crown-jewel" cx="637" cy="130" r="12" />
-        <path className="brand-loader-crown-base" pathLength="1" d="M389 226h223" />
-
-        <text className="brand-loader-y" x="458" y="604" textAnchor="middle">Y</text>
-        <text className="brand-loader-o" x="572" y="604" textAnchor="middle">O</text>
-        <path className="brand-loader-swash-shadow" pathLength="1" d="M108 548c56-97 158-107 259-70 121 45 225 131 339 116 65-9 116-58 171-105 16-14 31-28 44-44-18 13-33 17-45 6-10-10-5-26 6-34 14-11 33-3 35 11 4 22-21 44-42 62-60 53-119 109-194 121-133 22-246-75-375-122-84-30-157-12-207 42-22 24-39 50-51 78" />
-        <path className="brand-loader-swash" pathLength="1" d="M108 548c56-97 158-107 259-70 121 45 225 131 339 116 65-9 116-58 171-105 16-14 31-28 44-44-18 13-33 17-45 6-10-10-5-26 6-34 14-11 33-3 35 11 4 22-21 44-42 62-60 53-119 109-194 121-133 22-246-75-375-122-84-30-157-12-207 42-22 24-39 50-51 78" />
-
-        <text className="brand-loader-beauty" x="500" y="773" textAnchor="middle">Beauty</text>
-        <path className="brand-loader-rule" pathLength="1" d="M220 824h231m98 0h231" />
-        <path className="brand-loader-heart" pathLength="1" d="M500 855c-15-20-43-3 0 28 43-31 15-48 0-28Z" />
-        <text className="brand-loader-tagline" x="500" y="910" textAnchor="middle">Make, Cosméticos &amp; Acessórios</text>
-      </svg>
-    </div>
+          <path d={flourish} fill="none" stroke="black" strokeWidth="28" strokeLinecap="round" />
+          <path className="brand-loader-flourish-reveal" d={flourish} pathLength="1" />
+          <rect className="brand-loader-piece brand-loader-name-reveal" x="183" y="592" width="602" height="187" />
+          <rect className="brand-loader-piece brand-loader-signature-reveal" x="195" y="759" width="555" height="100" />
+          <rect className="brand-loader-piece brand-loader-complete" width="949" height="957" />
+        </mask>
+        <linearGradient id={gradientId}>
+          <stop offset="0" stopColor="black" />
+          <stop offset=".45" stopColor="white" />
+          <stop offset=".55" stopColor="white" />
+          <stop offset="1" stopColor="black" />
+        </linearGradient>
+        <mask id={shineId} maskUnits="userSpaceOnUse" x="0" y="0" width="949" height="957">
+          <rect className="brand-loader-shine-band" x="-395" y="-160" width="160" height="1350"
+            fill={`url(#${gradientId})`} />
+        </mask>
+      </defs>
+      <image href={logoUrl} width="949" height="957" mask={`url(#${revealId})`} />
+      <g mask={`url(#${revealId})`}>
+        <image className="brand-loader-shine" href={logoUrl} width="949" height="957" mask={`url(#${shineId})`} />
+      </g>
+      <path className="brand-loader-ring-light" d={ring} pathLength="1" />
+      <g fill="#fff4cc">
+        <path className="brand-loader-star brand-loader-star-crown" d="m475 60 3 14 14 3-14 3-3 14-3-14-14-3 14-3z" />
+        <path className="brand-loader-star brand-loader-star-heart" d="m889 385 3 11 11 3-11 3-3 11-3-11-11-3 11-3z" />
+        <path className="brand-loader-star brand-loader-star-rim" d="m179 835 2 8 8 2-8 2-2 8-2-8-8-2 8-2z" />
+      </g>
+    </svg>
   );
 }
