@@ -448,6 +448,7 @@ function ComingSoonNav({ label }: { label: string }) {
 function SiteFooter({ store, onReviewConsent }: { store: StoreSettings; onReviewConsent: () => void }) {
   const footer = useRef<HTMLElement>(null);
   const details = useRef<HTMLDetailsElement>(null);
+  const footerScroll = useRef<number>(undefined);
   const payments = enabledPaymentMethods(store.paymentMethods);
   const whatsapp = whatsappHref(store.whatsappNumber, store.whatsappMessage);
 
@@ -469,12 +470,17 @@ function SiteFooter({ store, onReviewConsent }: { store: StoreSettings; onReview
   return (
     <footer ref={footer} className="store-footer mt-8">
       <details ref={details} className="footer-disclosure" onToggle={event => {
+        window.clearTimeout(footerScroll.current);
         if (!event.currentTarget.open) return;
         const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        window.scrollTo({
-          top: document.documentElement.scrollHeight,
-          behavior: reducedMotion ? 'instant' : 'smooth',
-        });
+        // Measure the end of the page after the panel has expanded.
+        footerScroll.current = window.setTimeout(() => {
+          if (!details.current?.open) return;
+          window.scrollTo({
+            top: document.documentElement.scrollHeight,
+            behavior: reducedMotion ? 'instant' : 'smooth',
+          });
+        }, reducedMotion ? 0 : 280);
       }}>
         <summary className="footer-toggle">
           <span className="footer-more">Mais informações</span>
@@ -518,7 +524,8 @@ function SiteFooter({ store, onReviewConsent }: { store: StoreSettings; onReview
         </div>
       </details>
 
-      <div className="store-wrap footer-essentials">
+      <div className="footer-essentials">
+        <div className="store-wrap">
         <nav aria-label="Links do rodapé" className="footer-links">
           <Link to="/pagina/sobre">Sobre nós</Link>
           <Link to="/pagina/termos">Termos de uso</Link>
@@ -528,6 +535,7 @@ function SiteFooter({ store, onReviewConsent }: { store: StoreSettings; onReview
           {store.analyticsEnabled && <button type="button" onClick={onReviewConsent}>Preferências de visita</button>}
         </nav>
         <p className="text-xs text-ink-500">Site desenvolvido pela <a className="font-semibold text-magenta-700 underline underline-offset-2" href="https://brisoft.com.br">Brisoft</a>.</p>
+        </div>
       </div>
     </footer>
   );

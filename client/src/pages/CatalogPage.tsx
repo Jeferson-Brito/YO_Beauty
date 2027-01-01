@@ -228,6 +228,7 @@ export function ProductPage() {
       ? [{ id: 'cover', imageUrl: item.coverImageUrl, altText: item.name, sortOrder: 0 }]
       : [];
   const groups = item.variants ?? [];
+  const hasVariants = groups.length > 0;
   const selected = groups.map((group, i) => group.options.find(o => o.name === choices[i]));
   const missing = groups.find((_, i) => !selected[i]);
   const optionPhoto = selected.find(o => o?.imageUrl)?.imageUrl;
@@ -301,7 +302,7 @@ export function ProductPage() {
           <SponsoredBanner compact banner={sponsored} />
         </div>
       </div>
-      <section className="product-detail-layout mt-5 grid min-w-0 items-start gap-5">
+      <section className={`product-detail-layout mt-5 grid min-w-0 items-start gap-5 ${hasVariants ? '' : 'product-detail-simple'}`}>
         <div className="product-gallery min-w-0">
           <div className="product-main-photo relative mx-auto w-full min-w-0 max-w-lg overflow-hidden rounded-[28px] border border-blush-200 bg-blush-50 lg:max-w-none">
             <div key={activePhoto?.imageUrl ?? item.id} className="product-photo-frame aspect-square">
@@ -389,9 +390,11 @@ export function ProductPage() {
               </div>
             </fieldset>
           ))}
-          <button type="button" className="btn-cart mt-4 min-h-11 min-[720px]:hidden" disabled={!item.inStock || !!missing} onClick={() => add(true)}>
+          {hasVariants && (
+            <button type="button" className="btn-cart mt-4 min-h-11 min-[720px]:hidden" disabled={!item.inStock || !!missing} onClick={() => add(true)}>
             {!item.inStock ? 'Sem estoque' : missing ? 'Escolha ' + missing.name : 'Comprar agora'}
           </button>
+          )}
         </div>
         <aside className="product-purchase min-w-0 rounded-3xl border border-blush-200 bg-white p-4 sm:p-5" aria-label="Compra">
           <h2 className="text-lg font-semibold">Opções de compra</h2>
@@ -419,7 +422,7 @@ export function ProductPage() {
             </button>
           </div>
           <div className="mt-4 grid gap-2">
-            <button type="button" className="btn-cart min-h-11 max-[719px]:hidden" disabled={!item.inStock || !!missing} onClick={() => add(true)}>
+            <button type="button" className={`btn-cart min-h-11 ${hasVariants ? 'max-[719px]:hidden' : ''}`} disabled={!item.inStock || !!missing} onClick={() => add(true)}>
               Comprar agora
             </button>
             <button type="button" className="btn-cart cart-feedback-button product-cart-secondary min-h-11 w-full" disabled={!item.inStock || !!missing} onClick={() => add()}>

@@ -716,15 +716,24 @@ body:has(.storefront-loader) { overflow: hidden; }
   font-size: .8rem;
 }
 .footer-links :is(a, button):hover, .footer-columns a:hover { text-decoration: underline; }
-.footer-essentials > p { text-align: center; }
+.footer-essentials p { text-align: center; }
 .store-footer:has(> .footer-disclosure[open]) {
+  background: transparent;
+  border-top-color: transparent;
+}
+.footer-disclosure[open] .footer-toggle {
+  background: white;
+  border: 1px solid var(--color-blush-200);
+  border-bottom: 0;
+  border-radius: 12px 12px 0 0;
+}
+.footer-disclosure[open] .footer-toggle:hover { background: var(--color-blush-50); }
+.footer-disclosure[open] + .footer-essentials {
   background: var(--footer-open-background);
   color: white;
 }
-.footer-disclosure[open] .footer-toggle,
-.footer-disclosure[open] + .footer-essentials > p a { color: white; }
-.footer-disclosure[open] .footer-toggle:hover { background: rgb(255 255 255 / .1); }
-.footer-disclosure[open] + .footer-essentials > p { color: rgb(255 255 255 / .85); }
+.footer-disclosure[open] + .footer-essentials p { color: rgb(255 255 255 / .85); }
+.footer-disclosure[open] + .footer-essentials p a { color: white; }
 @media (min-width: 600px) {
   .footer-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -786,4 +795,28 @@ body:has(.storefront-loader) { overflow: hidden; }
   color: var(--color-magenta-700);
   font-weight: 625;
   box-shadow: inset 3px 0 var(--color-magenta-700);
+}
+
+@media (min-width: 720px) {
+  .product-detail-layout.product-detail-simple {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    grid-template-rows: max-content 1fr;
+    gap: 16px clamp(20px, 4vw, 52px);
+  }
+  .product-detail-simple .product-gallery { grid-column: 1; grid-row: 1 / span 2; }
+  .product-detail-simple .product-information { grid-column: 2; grid-row: 1; }
+  .product-detail-layout.product-detail-simple .product-purchase { grid-column: 2; grid-row: 2; position: static; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .store-footer { transition: background-color .22s ease, color .22s ease; }
+  .footer-disclosure { interpolate-size: allow-keywords; }
+  .footer-disclosure::details-content {
+    block-size: 0;
+    opacity: 0;
+    overflow: clip;
+    transition: block-size .28s ease, opacity .22s ease, content-visibility .28s allow-discrete;
+  }
+  .footer-disclosure[open]::details-content { block-size: auto; opacity: 1; }
+  .footer-toggle svg { transition: transform .28s ease; }
 }
