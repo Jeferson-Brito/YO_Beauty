@@ -132,7 +132,8 @@ function SiteHeader({ categories }: { categories: { name: string; slug: string }
   const movement = useRef<Animation[]>([]);
   const compact = scrolled;
   const categoryLinks = categories.filter((category) => category.slug !== 'lancamentos' && category.slug !== 'promocoes');
-  const onCategoryPage = categoryLinks.some((category) => location.pathname === `/categoria/${category.slug}`);
+  const onCategoryPage = location.pathname.startsWith('/categoria/') || location.pathname === '/produtos';
+  const showStoreShortcuts = ['/', '/produtos', '/lancamentos', '/ofertas'].includes(location.pathname);
   const query = term.trim();
   const suggestions = useQuery({
     queryKey: ['search-suggest', debounced],
@@ -324,19 +325,19 @@ function SiteHeader({ categories }: { categories: { name: string; slug: string }
             <Heart className="mx-auto" size={22} />
             <span className={compact ? 'sr-only' : 'mt-1 block text-[11px]'}>Favoritos ({favorites.length})</span>
           </Link>
-          <Link to="/carrinho" aria-label={`Meu carrinho, ${cartCount} ${cartCount === 1 ? 'item' : 'itens'}`} className="relative text-center transition hover:text-magenta-600">
+          <Link to="/carrinho" aria-label={`Meu carrinho, ${cartCount} ${cartCount === 1 ? 'item' : 'itens'}`} className="header-cart relative grid min-h-11 min-w-11 content-center text-center transition hover:text-magenta-600">
             <ShoppingBag className="mx-auto" size={22} />
-            <span className="absolute -top-2 right-0 grid h-5 min-w-5 translate-x-1/3 place-items-center rounded-full bg-magenta-500 px-1 text-[10px] font-semibold text-white">
+            <span className="absolute top-0 right-0 grid h-5 min-w-5 translate-x-1/3 place-items-center rounded-full bg-magenta-500 px-1 text-[10px] font-semibold text-white">
               {cartCount}
             </span>
             <span className={compact ? 'sr-only' : 'mt-1 hidden text-[11px] sm:block'}>Carrinho · {formatBRL(cart.reduce((sum, item) => sum + item.quantity * item.unitPriceCents, 0))}</span>
           </Link>
         </div>
       </div>
-      <nav inert={compact} aria-label="Atalhos da loja" className="header-shortcuts flex items-center justify-evenly border-t border-blush-100 text-sm font-semibold lg:hidden">
+      <nav inert={compact} hidden={!showStoreShortcuts} aria-label="Atalhos da loja" className="header-shortcuts flex items-center justify-evenly border-t border-blush-100 text-sm font-semibold lg:hidden">
           <NavLink to="/produtos" className="py-3 aria-[current=page]:text-magenta-700">Produtos</NavLink>
           <NavLink to="/lancamentos" className="py-3 aria-[current=page]:text-magenta-700">Lançamentos</NavLink>
-          <NavLink to="/ofertas" className="py-3 text-magenta-700">Ofertas</NavLink>
+          <NavLink to="/ofertas" className="py-3">Ofertas</NavLink>
         </nav>
       <nav inert={compact} className={`header-categories store-wrap hidden items-start justify-center lg:flex ${compact ? 'gap-x-6 gap-y-2 pb-2' : 'gap-x-6 gap-y-3 pb-4'}`} aria-label="Navegação principal">
         <div
@@ -353,16 +354,16 @@ function SiteHeader({ categories }: { categories: { name: string; slug: string }
           </button>
           <div className="category-dropdown pointer-events-none invisible absolute top-full left-1/2 z-40 w-56 -translate-x-1/2 pt-3">
             <ul className="overflow-hidden rounded-2xl bg-white py-1 shadow-lg ring-1 ring-blush-100">
-              <li><Link to="/produtos" className="block px-4 py-2.5 text-sm font-semibold hover:bg-blush-50" onClick={() => setCategoryMenuOpen(false)}>Todos os produtos</Link></li>
+              <li><NavLink to="/produtos" className="block px-4 py-2.5 text-sm font-semibold hover:bg-blush-50" onClick={() => setCategoryMenuOpen(false)}>Todos os produtos</NavLink></li>
               {categoryLinks.map((category) => (
                 <li key={category.slug}>
-                  <Link
+                  <NavLink
                     to={`/categoria/${category.slug}`}
                     className="block px-4 py-2.5 text-sm tracking-wide text-ink-900 transition hover:bg-blush-50 hover:text-magenta-600"
                     onClick={() => setCategoryMenuOpen(false)}
                   >
                     {category.name}
-                  </Link>
+                  </NavLink>
                 </li>
               ))}
             </ul>
@@ -370,7 +371,7 @@ function SiteHeader({ categories }: { categories: { name: string; slug: string }
         </div>
 
         <NavLink to="/lancamentos" className="nav-link inline-flex h-5 items-center gap-2">Novidades <Sparkles size={14} className="text-gold-700" aria-hidden /></NavLink>
-        <NavLink to="/ofertas" className="nav-link inline-flex h-5 items-center !text-magenta-700">Ofertas</NavLink>
+        <NavLink to="/ofertas" className="nav-link inline-flex h-5 items-center">Ofertas</NavLink>
         <ComingSoonNav label="Cupons" />
         <ComingSoonNav label="Moda" />
         <NavLink to="/pagina/contato" className="nav-link inline-flex h-5 items-center">Contato</NavLink>
@@ -392,12 +393,16 @@ function SiteHeader({ categories }: { categories: { name: string; slug: string }
             </div>
             <nav aria-label="Loja" className="px-5 py-4">
               <div className="mb-4 grid grid-cols-2 gap-2 text-sm font-semibold">
-                <NavLink to="/lancamentos" className="flex min-h-12 items-center justify-center gap-1.5 rounded-xl bg-blush-100 text-magenta-900" onClick={() => setOpen(false)}>
+                <NavLink to="/lancamentos" className="flex min-h-12 items-center justify-center gap-1.5 rounded-xl bg-blush-50 text-ink-900 drawer-feature" onClick={() => setOpen(false)}>
                   <Sparkles size={17} /> Novidades
                 </NavLink>
-                <NavLink to="/ofertas" className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-magenta-700 text-white" onClick={() => setOpen(false)}>
+                <NavLink to="/ofertas" className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-blush-50 text-ink-900 drawer-feature" onClick={() => setOpen(false)}>
                   <Tag size={17} /> Ofertas
                 </NavLink>
+              </div>
+              <div className="mb-3 grid grid-cols-2 gap-2">
+                <NavLink to="/pedidos" className="drawer-link" onClick={() => setOpen(false)}><Package /> Meus pedidos</NavLink>
+                <NavLink to="/pagina/contato" className="drawer-link" onClick={() => setOpen(false)}>Contato</NavLink>
               </div>
               <NavLink to="/" end className="drawer-link" onClick={() => setOpen(false)}><House /> Início</NavLink>
               <NavLink to="/produtos" className="drawer-link" onClick={() => setOpen(false)}><LayoutGrid /> Todos os produtos</NavLink>
@@ -410,11 +415,9 @@ function SiteHeader({ categories }: { categories: { name: string; slug: string }
               <div className="mt-3 grid gap-2 border-t border-blush-100 pt-3">
                 <ComingSoonNav label="Cupons" />
                 <ComingSoonNav label="Moda" />
-                <NavLink to="/pagina/contato" className="drawer-link" onClick={() => setOpen(false)}>Contato</NavLink>
               </div>
             </nav>
             <nav aria-label="Área do cliente" className="mt-auto bg-blush-50 px-5 py-4">
-              <NavLink to="/pedidos" className="drawer-link" onClick={() => setOpen(false)}><Package /> Meus pedidos</NavLink>
               <NavLink to="/favoritos" className="drawer-link" onClick={() => setOpen(false)}><Heart /> Favoritos</NavLink>
               <NavLink to={user ? '/minha-conta' : '/login'} className="drawer-link" onClick={() => setOpen(false)}>
                 <UserRound /> {user ? 'Minha conta' : 'Entrar ou criar conta'}
@@ -533,13 +536,13 @@ function SiteFooter({ store, onReviewConsent }: { store: StoreSettings; onReview
 function ConsentBanner({ onAllow, onDeny }: { onAllow: () => void; onDeny: () => void }) {
   return (
     <div className="sticky bottom-0 z-40 border-t border-blush-200 bg-white px-3 py-2 shadow-lg sm:p-4">
-      <div className="store-wrap flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="max-w-2xl text-sm text-ink-700">
-          A Yo Beauty pode registrar uma visita anônima neste navegador para saber o que é mais visto. Isso não identifica você e pode ser recusado.
+      <div className="store-wrap flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between">
+        <p className="max-w-2xl text-xs leading-4 text-ink-700 sm:text-sm">
+          Podemos registrar visitas anônimas para entender o que é mais visto na loja.
         </p>
         <div className="flex gap-2">
-          <button type="button" className="rounded-full border border-blush-200 px-4 py-2 text-sm" onClick={onDeny}>Agora não</button>
-          <button type="button" className="rounded-full bg-magenta-600 px-4 py-2 text-sm text-white" onClick={onAllow}>Permitir visitas</button>
+          <button type="button" className="min-h-11 rounded-full border border-blush-200 px-3 text-xs sm:px-4 sm:text-sm" onClick={onDeny}>Agora não</button>
+          <button type="button" className="min-h-11 rounded-full bg-magenta-600 px-3 text-xs text-white sm:px-4 sm:text-sm" onClick={onAllow}>Permitir visitas</button>
         </div>
       </div>
     </div>

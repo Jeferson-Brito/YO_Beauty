@@ -180,6 +180,13 @@ export function CheckoutPage() {
     <main className="store-wrap grid items-start gap-8 py-8 sm:py-10 lg:grid-cols-[minmax(0,1.1fr)_minmax(280px,0.9fr)]">
       <section className="rounded-3xl border border-blush-200 bg-white p-4 sm:p-6">
         <h1 className="type-title">Entrega</h1>
+        <div className="mt-3 rounded-xl border border-blush-200 bg-blush-50 p-3 lg:hidden" aria-live="polite">
+          <div className="flex flex-wrap justify-between gap-x-3 text-sm font-semibold">
+            <span>Subtotal dos produtos</span>
+            <span>{formatBRL(quoted?.subtotalCents ?? cart.reduce((sum, line) => sum + line.unitPriceCents * line.quantity, 0))}</span>
+          </div>
+          <p className="mt-1 text-xs text-ink-700">{quoted?.shippingLabel || 'Frete a confirmar'}</p>
+        </div>
         {!user && (
           <div className="my-4 rounded-2xl bg-blush-50 p-4 text-sm leading-6 text-ink-700">
             <p className="font-semibold text-ink-900">Você pode comprar sem criar uma conta.</p>

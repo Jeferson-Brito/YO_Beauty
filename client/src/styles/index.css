@@ -756,3 +756,25 @@ body:has(.storefront-loader) { overflow: hidden; }
   .product-photo-frame { animation: none; }
 
 }
+
+.header-shortcuts[hidden] { display: none; }
+@media (max-width: 767px) {
+  .store-header .header-main { padding-block: 6px; row-gap: 3px; }
+  .store-header .header-shortcuts a { padding-block: 7px; }
+  .store-header .header-search input { padding-block: 8px; }
+}
+
+.store-header :is(.nav-link, .header-shortcuts a)[aria-current="page"] {
+  color: var(--color-magenta-700);
+  font-weight: 625;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+.category-dropdown a[aria-current="page"],
+.store-mobile-menu :is(.drawer-link, .drawer-feature)[aria-current="page"] {
+  background: var(--color-blush-100);
+  color: var(--color-magenta-700);
+  font-weight: 625;
+  box-shadow: inset 3px 0 var(--color-magenta-700);
+}

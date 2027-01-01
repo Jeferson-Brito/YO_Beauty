@@ -40,8 +40,8 @@ export const router = createBrowserRouter([
     children: [
       { path: '/', element: <HomePage /> },
       { path: '/produtos', element: <CatalogPage /> },
-      { path: '/lancamentos', element: <ShelfPage title="Lançamentos" description="Novidades marcadas como lançamento no cadastro do produto." collection="new" /> },
-      { path: '/ofertas', element: <ShelfPage title="Ofertas" description="Produtos que estão com preço promocional." collection="sale" /> },
+      { path: '/lancamentos', element: <ShelfPage title="Lançamentos" description="Confira os produtos que acabaram de chegar à Yo Beauty." collection="new" /> },
+      { path: '/ofertas', element: <ShelfPage title="Ofertas" description="Encontre seus produtos de beleza com preços de oferta." collection="sale" /> },
       { path: '/categoria/:slug', element: <CategoryPage /> },
       { path: '/produto/:slug', element: <ProductPage /> },
       { path: '/carrinho', element: <CartPage /> },
