@@ -1,6 +1,6 @@
-import { useQuery } from '@tanstack/react-query';
+import { useIsFetching, useQuery } from '@tanstack/react-query';
 import { Banknote, ChevronRight, Package, Sparkles, Tag, House, LayoutGrid, ChevronDown, CreditCard, Heart, Menu, Search, ShoppingBag, UserRound, X } from 'lucide-react';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { BrandArt } from '../visuals/BrandArt';
 import { useHome, useShop } from '../../context/ShopContext';
@@ -19,6 +19,39 @@ export function StoreLayout() {
     const timer = window.setTimeout(() => setLoaderElapsed(true), 3000);
     return () => window.clearTimeout(timer);
   }, []);
+  const [imagesReady, setImagesReady] = useState(false);
+  const storefrontRef = useRef<HTMLDivElement>(null);
+  const initialRequests = useIsFetching({ predicate: query => query.state.data === undefined });
+  const showLoader = !home.isError && (!loaderElapsed || !imagesReady);
+
+  useEffect(() => {
+    if (imagesReady) return;
+    const timeout = window.setTimeout(() => setImagesReady(true), 9000);
+    return () => window.clearTimeout(timeout);
+  }, [imagesReady]);
+
+  useEffect(() => {
+    if (imagesReady || home.isLoading || initialRequests) return;
+    const storefront = storefrontRef.current;
+    if (!storefront) return;
+    let cancelled = false;
+    const frame = requestAnimationFrame(async () => {
+      const images = Array.from(storefront.querySelectorAll('img')).filter(image => {
+        const bounds = image.getBoundingClientRect();
+        return bounds.width > 0 && bounds.bottom > 0 && bounds.top < window.innerHeight;
+      });
+      await Promise.allSettled(images.map(image => {
+        image.loading = 'eager';
+        return image.decode();
+      }));
+      if (!cancelled) setImagesReady(true);
+    });
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(frame);
+    };
+  }, [home.isLoading, imagesReady, initialRequests, location.pathname]);
+
   const contentRef = useRef<HTMLDivElement>(null);
   useScrollReveal(contentRef, `${location.pathname}:${home.isLoading}`);
   useEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' }); }, [location.pathname, location.search]);
@@ -35,14 +68,7 @@ export function StoreLayout() {
     track('page_view', { path: location.pathname });
   }, [location.pathname, loadedStore]);
 
-  if (home.isLoading || (!loaderElapsed && !home.isError)) {
-    return (
-      <div className="brand-loader-screen grid min-h-screen place-items-center overflow-hidden bg-header">
-        <BrandLoadingMark />
-      </div>
-    );
-  }
-  if (home.isError || !home.data) {
+  if (home.isError) {
     return (
       <div className="grid min-h-screen place-items-center px-6 text-center">
         <div><p>Não foi possível carregar a loja agora.</p><button type="button" className="page-button mt-4" onClick={() => void home.refetch()}>Tentar novamente</button></div>
@@ -50,14 +76,13 @@ export function StoreLayout() {
     );
   }
 
-  const { store, menuCategories } = home.data.data;
+  const storefront = home.data?.data;
+  const store = storefront?.store;
   return (
-    <div className="storefront flex min-h-screen flex-col bg-blush-50">
-      <div className="announcement">
-        {[store.freeShippingMessage, store.installmentMessage, store.supportBarMessage].filter(Boolean).map(message => <span key={message}>{message}</span>)}
-      </div>
+    <>
+    {store && storefront && <div ref={storefrontRef} inert={showLoader} className="storefront flex min-h-screen flex-col bg-blush-50">
       <div className="sticky top-0 z-30 shadow-sm" style={{ overflowAnchor: 'none' }}>
-        <SiteHeader categories={menuCategories} />
+        <SiteHeader categories={storefront.menuCategories} />
       </div>
       <div ref={contentRef} key={location.pathname} className="page-enter flex-1">
         <Outlet />
@@ -77,7 +102,13 @@ export function StoreLayout() {
           }}
         />
       ) : null}
-    </div>
+    </div>}
+    {showLoader && (
+      <div className="brand-loader-screen storefront-loader grid place-items-center overflow-hidden" role="status" aria-label="Carregando a loja">
+        <BrandLoadingMark />
+      </div>
+    )}
+    </>
   );
 }
 
@@ -95,6 +126,10 @@ function SiteHeader({ categories }: { categories: { name: string; slug: string }
   const menuRef = useRef<HTMLDialogElement>(null);
   const headerRef = useRef<HTMLElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
+  const logoLink = useRef<HTMLAnchorElement>(null);
+  const headerActions = useRef<HTMLDivElement>(null);
+  const previousPositions = useRef<DOMRect[]>([]);
+  const movement = useRef<Animation[]>([]);
   const compact = scrolled;
   const categoryLinks = categories.filter((category) => category.slug !== 'lancamentos' && category.slug !== 'promocoes');
   const onCategoryPage = categoryLinks.some((category) => location.pathname === `/categoria/${category.slug}`);
@@ -112,12 +147,32 @@ function SiteHeader({ categories }: { categories: { name: string; slug: string }
       const next = compactNow ? y > 48 : y > 160;
       if (next === compactNow) return;
       compactNow = next;
+      previousPositions.current = [logoLink.current, headerActions.current]
+        .map(element => element!.getBoundingClientRect());
       setScrolled(next);
     };
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
+
+  useLayoutEffect(() => {
+    const positions = previousPositions.current;
+    previousPositions.current = [];
+    movement.current.forEach(animation => animation.cancel());
+    if (!positions.length || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    movement.current = [logoLink.current, headerActions.current].flatMap((element, index) => {
+      if (!element) return [];
+      const current = element.getBoundingClientRect();
+      const deltaX = positions[index].left - current.left;
+      const deltaY = positions[index].top - current.top;
+      return element.animate(
+        [{ transform: 'translate(' + deltaX + 'px, ' + deltaY + 'px)' }, { transform: 'none' }],
+        { duration: 320, easing: 'cubic-bezier(.2,.75,.25,1)' },
+      );
+    });
+  }, [compact]);
 
   useEffect(() => {
     if (searchExpanded) formRef.current?.querySelector('input')?.focus();
@@ -190,7 +245,7 @@ function SiteHeader({ categories }: { categories: { name: string; slug: string }
         <button type="button" className={`grid h-11 w-11 place-items-center text-ink-700 transition hover:text-magenta-600 ${compact ? '' : 'lg:hidden'}`} aria-label="Abrir menu" aria-expanded={open} onClick={() => setOpen(true)}>
           <Menu />
         </button>
-        <form id="header-search" ref={formRef} onSubmit={search} className={`header-search relative col-span-3 lg:col-span-1 lg:col-start-1 ${suggestOpen ? 'z-20' : ''} ${searchExpanded ? 'search-expanded' : ''}`}>
+        <form inert={compact && !searchExpanded} id="header-search" ref={formRef} onSubmit={search} className={`header-search relative col-span-3 lg:col-span-1 lg:col-start-1 ${suggestOpen ? 'z-20' : ''} ${searchExpanded ? 'search-expanded' : ''}`}>
           <label className="relative block">
             <span className="sr-only">Buscar produtos</span>
             <button type="submit" className="absolute top-1/2 left-0 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full text-ink-500 transition hover:text-magenta-600" aria-label="Pesquisar">
@@ -251,14 +306,14 @@ function SiteHeader({ categories }: { categories: { name: string; slug: string }
             </div>
           ) : null}
         </form>
-        <Link to="/" className="col-start-2 row-start-1 justify-self-center transition duration-200 hover:opacity-75 lg:col-start-2">
+        <Link ref={logoLink} to="/" className="col-start-2 row-start-1 justify-self-center transition duration-200 hover:opacity-75 lg:col-start-2">
           <img
             src="/brand/logo-horizontal.png"
             alt="Yo Beauty"
             className="header-logo h-auto w-[120px] object-contain sm:w-[144px] lg:w-[160px]"
           />
         </Link>
-        <div className={`col-start-3 row-start-1 flex items-center justify-end text-ink-700 ${compact ? 'gap-4' : 'gap-5'}`}>
+        <div ref={headerActions} className={`col-start-3 row-start-1 flex items-center justify-end text-ink-700 ${compact ? 'gap-4' : 'gap-5'}`}>
           {compact ? <button type="button" className="grid h-10 w-10 place-items-center rounded-full hover:bg-white/60" aria-label="Abrir busca" aria-expanded={searchExpanded} aria-controls="header-search" onClick={() => setSearchExpanded(value => !value)}><Search size={20} /></button> : null}
           <Link to={user ? '/minha-conta' : '/login'} aria-label="Minha conta" className="hidden text-center transition hover:text-magenta-600 sm:block">
             <UserRound className="mx-auto" size={22} />
@@ -278,14 +333,12 @@ function SiteHeader({ categories }: { categories: { name: string; slug: string }
           </Link>
         </div>
       </div>
-      {!compact && (
-        <nav aria-label="Atalhos da loja" className="flex items-center justify-evenly border-t border-blush-100 text-sm font-semibold lg:hidden">
+      <nav inert={compact} aria-label="Atalhos da loja" className="header-shortcuts flex items-center justify-evenly border-t border-blush-100 text-sm font-semibold lg:hidden">
           <NavLink to="/produtos" className="py-3 aria-[current=page]:text-magenta-700">Produtos</NavLink>
           <NavLink to="/lancamentos" className="py-3 aria-[current=page]:text-magenta-700">Lançamentos</NavLink>
           <NavLink to="/ofertas" className="py-3 text-magenta-700">Ofertas</NavLink>
         </nav>
-      )}
-      <nav className={`header-categories store-wrap hidden items-start justify-center lg:flex ${compact ? 'gap-x-6 gap-y-2 pb-2' : 'gap-x-6 gap-y-3 pb-4'}`} aria-label="Categorias">
+      <nav inert={compact} className={`header-categories store-wrap hidden items-start justify-center lg:flex ${compact ? 'gap-x-6 gap-y-2 pb-2' : 'gap-x-6 gap-y-3 pb-4'}`} aria-label="Categorias">
         <NavLink to="/lancamentos" className="nav-link inline-flex h-5 items-center gap-2">Novidades <Sparkles size={14} className="text-gold-700" /></NavLink>
         {categoryLinks.filter(category => category.name.length < 14).slice(0, 3).map(category => (
           <NavLink key={category.slug} className="nav-link inline-flex h-5 items-center capitalize" to={'/categoria/' + category.slug}>{category.name.toLocaleLowerCase('pt-BR')}</NavLink>
@@ -351,7 +404,7 @@ function SiteHeader({ categories }: { categories: { name: string; slug: string }
               </div>
               <NavLink to="/" end className="drawer-link" onClick={() => setOpen(false)}><House /> Início</NavLink>
               <NavLink to="/produtos" className="drawer-link" onClick={() => setOpen(false)}><LayoutGrid /> Todos os produtos</NavLink>
-              <h2 className="mt-4 border-t border-blush-100 pt-4 pb-2 font-script text-3xl font-semibold">Categorias</h2>
+              <h2 className="mt-4 border-t border-blush-100 pt-4 pb-2 font-sans text-2xl font-semibold">Categorias</h2>
               {categoryLinks.map((category) => (
                 <NavLink key={category.slug} to={'/categoria/' + category.slug} className="drawer-link justify-between" onClick={() => setOpen(false)}>
                   {category.name}<ChevronRight />
@@ -380,88 +433,96 @@ const paymentIcons = {
 };
 
 function SiteFooter({ store, onReviewConsent }: { store: StoreSettings; onReviewConsent: () => void }) {
+  const footer = useRef<HTMLElement>(null);
+  const details = useRef<HTMLDetailsElement>(null);
   const payments = enabledPaymentMethods(store.paymentMethods);
+  const whatsapp = whatsappHref(store.whatsappNumber, store.whatsappMessage);
+
+  useEffect(() => {
+    const element = footer.current;
+    if (!element) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      const disclosure = details.current;
+      if (!entry.isIntersecting && disclosure?.open) {
+        const focusWasInside = disclosure.contains(document.activeElement);
+        disclosure.open = false;
+        if (focusWasInside) disclosure.querySelector('summary')?.blur();
+      }
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
 
   return (
-    <footer className="store-footer mt-16 bg-magenta-600 text-white">
-      <div className="store-wrap grid gap-10 py-12 md:grid-cols-2 lg:grid-cols-4">
-        <div>
-          <img src="/brand/logo-horizontal-branco.png" alt="Yo Beauty" className="h-auto w-full max-w-[240px]" />
-        </div>
-        <div>
-          <h2 className="text-sm tracking-[0.16em]">INSTITUCIONAL</h2>
-          <ul className="mt-4 space-y-2 text-sm text-white/90">
-            <li><Link to="/pagina/sobre" className="transition hover:text-white hover:underline">Sobre nós</Link></li>
-            <li><Link to="/pagina/privacidade" className="transition hover:text-white hover:underline">Política de privacidade</Link></li>
-            <li><Link to="/pagina/termos" className="transition hover:text-white hover:underline">Termos de uso</Link></li>
-            <li><Link to="/pagina/contato" className="transition hover:text-white hover:underline">Fale conosco</Link></li>
-          </ul>
-        </div>
-        <div>
-          <h2 className="text-sm tracking-[0.16em]">ATENDIMENTO</h2>
-          <div className="mt-4 space-y-2 text-sm text-white/90">
-            {store.contactPhone ? <p>{store.contactPhone}</p> : null}
-            {store.contactEmail ? <p>{store.contactEmail}</p> : null}
-            <p>{store.businessHours}</p>
+    <footer ref={footer} className="store-footer mt-8">
+      <details ref={details} className="footer-disclosure" onToggle={event => {
+        if (!event.currentTarget.open) return;
+        const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        window.scrollTo({
+          top: document.documentElement.scrollHeight,
+          behavior: reducedMotion ? 'instant' : 'smooth',
+        });
+      }}>
+        <summary className="footer-toggle">
+          <span className="footer-more">Mais informações</span>
+          <span className="footer-less">Menos informações</span>
+          <ChevronDown size={16} aria-hidden />
+        </summary>
+        <div className="footer-expanded">
+          <div className="store-wrap footer-columns">
+            <div>
+              <img src="/brand/logo-horizontal-branco.png" alt="Yo Beauty" className="w-32" />
+              {store.footerNote && <p className="mt-2 text-sm text-white/85">{store.footerNote}</p>}
+              {store.socialLinks.instagram && (
+                <a href={store.socialLinks.instagram} target="_blank" rel="noreferrer">Instagram</a>
+              )}
+            </div>
+            <div>
+              <h2 className="footer-heading">Atendimento</h2>
+              <div className="flex flex-col items-start">
+                {store.contactPhone && <a href={'tel:' + store.contactPhone.replace(/[^+0-9]/g, '')}>{store.contactPhone}</a>}
+                {store.contactEmail && <a href={'mailto:' + store.contactEmail}>{store.contactEmail}</a>}
+                {store.businessHours && <p className="mt-1 text-sm text-white/85">{store.businessHours}</p>}
+              </div>
+            </div>
+            {payments.length > 0 && (
+              <div>
+                <h2 className="footer-heading">Formas de pagamento</h2>
+                <ul className="mt-2 flex flex-wrap gap-2">
+                  {payments.map(method => {
+                    const Icon = paymentIcons[method.id];
+                    return (
+                      <li key={method.id} className="flex items-center gap-1.5 rounded-lg border border-white/25 px-2 py-1.5 text-xs">
+                        <Icon size={15} aria-hidden />
+                        {method.label}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            )}
           </div>
         </div>
-        <div>
-          <h2 className="text-sm tracking-[0.16em]">FORMAS DE PAGAMENTO</h2>
-          <ul className="mt-4 grid grid-cols-2 gap-2">
-            {payments.map((method) => {
-              const Icon = paymentIcons[method.id];
-              return (
-                <li key={method.id} className="flex items-center gap-2 rounded-2xl bg-white px-3 py-2.5 text-magenta-700 shadow-sm">
-                  <Icon size={18} aria-hidden="true" />
-                  <span className="text-xs font-semibold tracking-wide">{method.label}</span>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      </div>
-      <div className="border-t border-white/15">
-        <div className="store-wrap flex flex-col items-center justify-between gap-4 py-4 sm:flex-row">
-          <div className="text-center sm:text-left">
-            <p className="text-sm">♥ {store.footerNote}</p>
-            <p className="text-xs text-white/80">Site desenvolvido pela Brisoft.</p>
-            {store.analyticsEnabled ? (
-              <button type="button" className="mt-1 text-xs text-white/80 underline transition hover:text-white" onClick={onReviewConsent}>
-                Preferências de visita
-              </button>
-            ) : null}
-          </div>
-          <SocialRow instagram={store.socialLinks.instagram} whatsapp={whatsappHref(store.whatsappNumber, store.whatsappMessage)} />
-        </div>
+      </details>
+
+      <div className="store-wrap footer-essentials">
+        <nav aria-label="Links do rodapé" className="footer-links">
+          <Link to="/pagina/sobre">Sobre nós</Link>
+          <Link to="/pagina/termos">Termos de uso</Link>
+          <Link to="/pagina/privacidade">Privacidade</Link>
+          <Link to="/pagina/contato">Contato</Link>
+          {whatsapp && <a href={whatsapp} target="_blank" rel="noreferrer">WhatsApp</a>}
+          {store.analyticsEnabled && <button type="button" onClick={onReviewConsent}>Preferências de visita</button>}
+        </nav>
+        <p className="text-xs text-ink-500">Site desenvolvido pela <a className="font-semibold text-magenta-700 underline underline-offset-2" href="https://brisoft.com.br">Brisoft</a>.</p>
       </div>
     </footer>
   );
 }
 
-function SocialRow({ instagram, whatsapp }: { instagram?: string; whatsapp: string | null }) {
-  const className = 'grid h-9 w-9 place-items-center rounded-full border border-white/40 transition hover:border-white hover:bg-white hover:text-magenta-600';
-  const items = [
-    { label: 'Instagram', href: instagram, icon: <InstagramIcon /> },
-    { label: 'WhatsApp', href: whatsapp, icon: <WhatsAppIcon /> },
-  ];
-  return (
-    <div className="flex gap-3">
-      {items.map((item) => item.href ? (
-        <a key={item.label} href={item.href} target="_blank" rel="noreferrer" aria-label={item.label} className={className}>
-          {item.icon}
-        </a>
-      ) : (
-        <span key={item.label} aria-label={item.label} title={item.label} className={className}>
-          {item.icon}
-        </span>
-      ))}
-    </div>
-  );
-}
-
 function ConsentBanner({ onAllow, onDeny }: { onAllow: () => void; onDeny: () => void }) {
   return (
-    <div className="fixed inset-x-0 bottom-0 z-40 border-t border-blush-200 bg-white p-4 shadow-lg">
+    <div className="sticky bottom-0 z-40 border-t border-blush-200 bg-white px-3 py-2 shadow-lg sm:p-4">
       <div className="store-wrap flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="max-w-2xl text-sm text-ink-700">
           A Yo Beauty pode registrar uma visita anônima neste navegador para saber o que é mais visto. Isso não identifica você e pode ser recusado.
@@ -472,24 +533,6 @@ function ConsentBanner({ onAllow, onDeny }: { onAllow: () => void; onDeny: () =>
         </div>
       </div>
     </div>
-  );
-}
-
-function InstagramIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-      <rect x="3" y="3" width="18" height="18" rx="5" />
-      <circle cx="12" cy="12" r="4" />
-      <circle cx="17.5" cy="6.5" r="0.8" fill="currentColor" stroke="none" />
-    </svg>
-  );
-}
-
-function WhatsAppIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      <path d="M12.04 4a8 8 0 0 0-6.9 12L4 20l4.1-1.1A8 8 0 1 0 12.04 4Zm4.6 11.3c-.2.5-1.1.9-1.5 1-.4.1-.9.1-1.4-.1-.3-.1-.7-.2-1.2-.5-2.1-1.1-3.5-3.2-3.6-3.4-.1-.2-.9-1.2-.9-2.3s.6-1.6.8-1.8.4-.3.6-.3h.4c.1 0 .3 0 .4.3.2.5.6 1.6.6 1.7.1.1 0 .3 0 .4l-.3.4c-.1.1-.2.3-.1.4.1.2.5.9 1.1 1.4.8.7 1.4.9 1.6 1 .2.1.3.1.4 0l.5-.6c.1-.2.3-.1.5-.1l1.1.5c.2.1.3.2.4.3.1.3 0 .7-.2 1.2Z" />
-    </svg>
   );
 }
 

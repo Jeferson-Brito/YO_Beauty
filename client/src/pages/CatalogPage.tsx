@@ -1,7 +1,8 @@
+import { SponsoredBanner } from '../components/catalog/SponsoredBanner';
 import { useQuery } from '@tanstack/react-query';
 import { readPage } from '../components/catalog/Pagination';
-import { Heart } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { Check, Heart, Maximize2, Share2, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { stockLimitMessage } from '../components/catalog/LineThumb';
 import { ProductCard } from '../components/catalog/ProductCard';
@@ -166,13 +167,17 @@ export function CategoryPage() {
 }
 
 export function ProductPage() {
+  const navigate = useNavigate();
+  const [shareMessage, setShareMessage] = useState('');
   const slug = usePathSlug();
   const home = useHome();
   const { cart, addToCart, isFavorite, toggleFavorite } = useShop();
   const [quantity, setQuantity] = useState(1);
   const [notice, setNotice] = useState('');
+  const [confirmation, setConfirmation] = useState(0);
   const [choices, setChoices] = useState<string[]>([]);
   const [photoIndex, setPhotoIndex] = useState(0);
+  const photoDialog = useRef<HTMLDialogElement>(null);
   const product = useQuery({
     queryKey: ['product', slug],
     queryFn: () => apiGet<{ data: ProductDetail }>(`/api/products/${slug}`),
@@ -182,8 +187,8 @@ export function ProductPage() {
   const category = item?.categories.find((entry) => entry.isPrimary) ?? item?.categories[0];
   const related = useQuery({
     queryKey: ['products', 'related', category?.slug],
-    enabled: Boolean(category?.slug),
-    queryFn: () => apiGet<ListResponse<Product>>(`/api/products?category=${category?.slug}&pageSize=8&sort=name`),
+    enabled: Boolean(item),
+    queryFn: () => apiGet<ListResponse<Product>>(`/api/products?pageSize=8&sort=name${category ? '&category=' + encodeURIComponent(category.slug) : ''}`),
   });
   useEffect(() => {
     if (!item) return;
@@ -194,6 +199,7 @@ export function ProductPage() {
     setNotice('');
     setChoices([]);
     setPhotoIndex(0);
+    setShareMessage('');
   }, [slug]);
 
   if (product.isError) {
@@ -214,10 +220,18 @@ export function ProductPage() {
   const activePhoto = photoIndex < 0 && selected[-1 - photoIndex]?.imageUrl
     ? { imageUrl: selected[-1 - photoIndex]!.imageUrl!, altText: choices[-1 - photoIndex] }
     : photos[photoIndex] ?? photos[0];
-  const suggestions = (related.data?.data ?? []).filter((entry) => entry.id !== item.id).slice(0, 4);
+  const recommended = [
+    ...(related.data?.data ?? []),
+    ...(home.data?.data.sections.flatMap(section => section.products) ?? []),
+  ];
+  const suggestions = recommended
+    .filter((entry, index) => entry.id !== item.id && recommended.findIndex(candidate => candidate.id === entry.id) === index)
+    .sort((a, b) => Number(b.inStock) - Number(a.inStock))
+    .slice(0, 4);
   const benefits = (home.data?.data.store.benefits ?? [])
     .slice(0, 3)
     .filter((benefit) => benefit.title !== 'Produtos originais' && benefit.title !== 'Compra segura');
+  const sponsored = home.data?.data.banners.find(banner => banner.position === 'ad-product-top');
   const stockLabel = item.availability === 'low_stock' ? 'Últimas unidades' : item.inStock ? 'Disponível' : 'Sem estoque no momento';
   const favorite = isFavorite(item.id);
   const inCart = cart.reduce((n, line) => (line.productId ?? line.id) === item.id ? n + line.quantity : n, 0);
@@ -233,7 +247,7 @@ export function ProductPage() {
     setQuantity((value) => value + 1);
   }
 
-  function add() {
+  function add(goToCheckout = false) {
     if (!item?.inStock) return;
     if (inCart + quantity > item.availableQuantity) {
       setNotice(stockLimitMessage(item.availableQuantity));
@@ -245,12 +259,18 @@ export function ProductPage() {
     if (!addToCart({ ...item, name: suffix ? item.name + ' — ' + suffix : item.name,
       coverImageUrl: optionPhoto ?? item.coverImageUrl }, quantity, selection)) return;
     setQuantity(1);
+    if (goToCheckout) {
+      navigate('/checkout');
+      return;
+    }
     setNotice('Adicionado ao carrinho');
+    setConfirmation(count => count + 1);
     window.setTimeout(() => setNotice(''), 1600);
   }
 
   return (
     <main className="store-wrap py-8 sm:py-10">
+      <div className="flex min-w-0 items-center justify-between gap-4">
       <nav className="flex min-w-0 items-center gap-2 overflow-hidden text-xs tracking-[0.08em] text-ink-500 uppercase" aria-label="Caminho">
         <Link to="/" className="shrink-0 hover:text-magenta-600">Início</Link>
         <span aria-hidden="true">/</span>
@@ -263,9 +283,13 @@ export function ProductPage() {
         <span className="min-w-0 truncate text-ink-700">{item.name}</span>
       </nav>
 
-      <section className="mt-6 grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
-        <div>
-          <div className="mx-auto w-full max-w-md overflow-hidden rounded-[28px] border border-blush-200 bg-blush-50 lg:max-w-none">
+        <div className="hidden w-full max-w-sm shrink-0 empty:hidden lg:block">
+          <SponsoredBanner compact banner={sponsored} />
+        </div>
+      </div>
+      <section className="product-detail-layout mt-5 grid min-w-0 items-start gap-5">
+        <div className="product-gallery min-w-0">
+          <div className="relative mx-auto w-full max-w-lg overflow-hidden rounded-[28px] border border-blush-200 bg-blush-50 lg:max-w-none">
             <div className="aspect-square">
               {activePhoto ? (
                 <BrandArt slug={category?.slug} label={item.name} imageUrl={activePhoto.imageUrl} alt={activePhoto.altText || item.name} fit="contain" />
@@ -273,7 +297,20 @@ export function ProductPage() {
                 <BrandArt slug={category?.slug} label={item.name} alt={item.name} />
               )}
             </div>
+            {activePhoto && (
+              <button type="button" onClick={() => photoDialog.current?.showModal()} className="product-zoom" aria-label="Ampliar foto">
+                <Maximize2 size={18} aria-hidden />
+              </button>
+            )}
           </div>
+          {activePhoto && (
+            <dialog ref={photoDialog} className="product-photo-dialog" aria-label={item.name}>
+              <button type="button" className="product-zoom" onClick={() => photoDialog.current?.close()} aria-label="Fechar foto ampliada">
+                <X size={22} aria-hidden />
+              </button>
+              <img src={activePhoto.imageUrl} alt={activePhoto.altText || item.name} loading="lazy" />
+            </dialog>
+          )}
           {photos.length > 1 || (photos.length && optionPhoto) ? (
             <div className="mx-auto mt-3 flex max-w-md justify-center gap-2 lg:max-w-none">
               {photos.map((photo, index) => (
@@ -292,20 +329,29 @@ export function ProductPage() {
           ) : null}
         </div>
 
-        <div className="lg:pt-2">
+        <div className="product-information min-w-0 py-1">
           {category ? (
             <Link to={`/categoria/${category.slug}`} className="type-kicker text-link">
               {category.name}
             </Link>
           ) : null}
-          <h1 className="type-product mt-2 break-words">{item.name}</h1>
-          <p className="mt-3 flex flex-wrap items-baseline gap-x-3 text-price">
+          <div className="mt-2 flex items-start gap-2">
+            <h1 className="type-product min-w-0 flex-1 break-words">{item.name}</h1>
+            <button type="button" className="grid size-11 shrink-0 place-items-center rounded-full border border-blush-200 text-magenta-700" aria-label="Compartilhar produto" onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(window.location.href.split('#')[0]);
+                setShareMessage('Link copiado');
+              } catch {
+                setShareMessage('Copie o endereço do produto pela barra do navegador.');
+              }
+            }}><Share2 size={18} aria-hidden /></button>
+          </div>
+          <p role="status" className="text-sm text-magenta-700">{shareMessage}</p>
+          <a href="#avaliacoes" className="inline-block underline-offset-4 hover:underline"><ProductReviewSummary slug={item.slug} /></a>
+          {item.shortDescription && <p className="mt-3 text-sm leading-6 text-ink-700">{item.shortDescription}</p>}
+          <p className="mt-5 flex flex-wrap items-baseline gap-x-3 text-price">
             {onSale ? <span className="text-base text-ink-500 line-through">{formatBRL(item.priceCents)}</span> : null}
             <span className="text-3xl font-semibold">{formatBRL(item.effectivePriceCents)}</span>
-          </p>
-          <ProductReviewSummary slug={item.slug} />
-          <p className={`mt-4 inline-flex rounded-full px-3 py-1 text-xs font-semibold tracking-[0.08em] uppercase ${item.inStock ? 'bg-blush-100 text-magenta-700' : 'bg-blush-50 text-ink-500'}`}>
-            {stockLabel}
           </p>
 
           {groups.map((group, i) => (
@@ -330,7 +376,14 @@ export function ProductPage() {
               </div>
             </fieldset>
           ))}
-          <div className="mt-5 flex flex-wrap items-center gap-3">
+        </div>
+        <aside className="product-purchase min-w-0 rounded-3xl border border-blush-200 bg-white p-4 sm:p-5" aria-label="Compra">
+          <h2 className="text-lg font-semibold">Opções de compra</h2>
+          <p className="mt-2 text-sm font-semibold text-magenta-700">{stockLabel}</p>
+          {home.data?.data.store.freeShippingMessage && (
+            <p className="mt-2 text-sm text-ink-700">{home.data.data.store.freeShippingMessage}</p>
+          )}
+          <div className="mt-4 flex flex-wrap items-center gap-3">
             <div className="flex h-11 items-center rounded-full border border-blush-200">
               <button type="button" className="grid h-11 w-11 place-items-center text-lg text-ink-700 transition hover:bg-blush-100" aria-label="Diminuir quantidade" onClick={() => { setNotice(''); setQuantity((value) => Math.max(1, value - 1)); }}>−</button>
               <span className="min-w-8 px-1 text-center text-sm font-semibold" aria-live="polite">{quantity}</span>
@@ -345,7 +398,14 @@ export function ProductPage() {
             >
               <Heart size={18} fill={favorite ? 'currentColor' : 'none'} />
             </button>
-            <button type="button" className="btn-cart h-11 w-full sm:w-auto sm:max-w-xs sm:flex-1" disabled={!item.inStock || !!missing} onClick={add}>
+          </div>
+          <div className="mt-4 grid gap-2">
+            <button type="button" className="btn-cart min-h-11" disabled={!item.inStock || !!missing} onClick={() => add(true)}>
+              Comprar agora
+            </button>
+            <button type="button" className="btn-cart cart-feedback-button product-cart-secondary min-h-11 w-full" disabled={!item.inStock || !!missing} onClick={() => add()}>
+              {notice === 'Adicionado ao carrinho' && <span key={'ring-' + confirmation} className="cart-feedback-ring" aria-hidden />}
+              {notice === 'Adicionado ao carrinho' && <Check key={confirmation} className="cart-confirmation mr-2 shrink-0" size={18} aria-hidden />}
               {!item.inStock ? 'Sem estoque' : missing ? 'Escolha ' + missing.name : 'Adicionar ao carrinho'}
             </button>
           </div>
@@ -353,9 +413,8 @@ export function ProductPage() {
             <span role="status">{notice}</span>
             {inCart > 0 && <Link className="ml-auto font-semibold underline underline-offset-4" to="/carrinho">Ver carrinho ({inCart})</Link>}
           </div>
-          {item.shortDescription ? <p className="type-lead mt-4 max-w-xl">{item.shortDescription}</p> : null}
-          <p className="type-body mt-2 max-w-xl">{item.description}</p>
 
+          <div className="mt-3 empty:hidden lg:hidden"><SponsoredBanner compact banner={sponsored} /></div>
           {benefits.length > 0 ? (
             <ul className="mt-2 space-y-2 border-t border-blush-200 pt-5">
               {benefits.map((benefit) => (
@@ -366,15 +425,27 @@ export function ProductPage() {
               ))}
             </ul>
           ) : null}
-        </div>
+        </aside>
       </section>
 
-      <ProductReviews slug={item.slug} />
+      {item.description && item.description !== item.shortDescription && (
+        <section className="mt-8 rounded-3xl border border-blush-200 bg-white p-5 sm:p-7">
+          <h2 className="type-section">Detalhes do produto</h2>
+          <p className="mt-3 max-w-3xl whitespace-pre-line break-words leading-7 text-ink-700">{item.description}</p>
+        </section>
+      )}
+
+      <ProductReviews key={item.slug} slug={item.slug} />
 
       {suggestions.length > 0 ? (
         <section className="mt-14">
-          <h2 className="type-section">Você também pode gostar</h2>
-          <div className="mt-6 grid grid-cols-2 items-stretch gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          <div className="flex flex-wrap items-center justify-between gap-x-4">
+            <h2 className="type-section">Você também pode gostar</h2>
+            <Link to={category ? '/categoria/' + category.slug : '/produtos'} className="text-link inline-flex min-h-11 items-center text-sm font-semibold">
+              {category ? 'Ver mais em ' + category.name : 'Ver todos os produtos'}
+            </Link>
+          </div>
+          <div className="mt-4 grid grid-cols-2 items-stretch gap-3 md:grid-cols-4 lg:gap-5">
             {suggestions.map((entry) => (
               <ProductCard key={entry.id} product={entry} />
             ))}

@@ -1,3 +1,4 @@
+import { isSponsoredPlacement, sponsoredPlacements, SponsoredBanner } from '../../components/catalog/SponsoredBanner';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Hero, PromoBanner } from '../HomePage';
 import { useHome } from '../../context/ShopContext';
@@ -38,6 +39,7 @@ const positions: Record<string, string> = {
   hero: 'Principal · Topo da página',
   'promo-left': 'Kits · Final à esquerda',
   'promo-right': 'Lançamentos · Final à direita',
+  ...sponsoredPlacements,
 };
 
 function BannerPreview({ draft, list }: { draft: Draft; list: AdminBanner[] }) {
@@ -52,6 +54,14 @@ function BannerPreview({ draft, list }: { draft: Draft; list: AdminBanner[] }) {
   const candidate = { ...draft, id: draft.id ?? 'preview', sortOrder: Number(draft.sortOrder) };
   const slot = (position: string) => draft.position === position ? candidate :
     list.find(b => b.id !== draft.id && b.position === position && b.active);
+  if (isSponsoredPlacement(draft.position)) {
+    return <div className="rounded-2xl border border-blush-200 bg-white p-3">
+      <p className="mb-2 text-sm font-semibold">{positions[draft.position]}</p>
+      {candidate.buttonUrl ? <div inert className={draft.position === 'ad-product-top' ? 'ml-auto max-w-md' : ''}>
+        <SponsoredBanner banner={candidate} compact={draft.position === 'ad-product-top'} />
+      </div> : <p className="text-sm text-ink-500">Informe o link de destino para ver a prévia do anúncio.</p>}
+    </div>;
+  }
   const left = slot('promo-left');
   const right = slot('promo-right');
   return <div className="rounded-2xl border border-blush-200 bg-white p-3">
@@ -147,6 +157,10 @@ export function BannersPage() {
       setError('Posição ocupada. Edite o banner publicado ou escolha outra posição.');
       return;
     }
+    if (draft.active && isSponsoredPlacement(draft.position) && !draft.buttonUrl.trim()) {
+      setError('Informe o link de destino para publicar o anúncio.');
+      return;
+    }
     if (draft.title.trim().length < 2) {
       setError('Preencha o título com pelo menos dois caracteres.');
       return;
@@ -229,7 +243,7 @@ export function BannersPage() {
         </span>
       </button>)}
       <button type="button" className="text-link text-sm" onClick={() => create(position)}>
-        {position === 'hero' ? '+ Criar banner principal' : '+ Criar promoção'}
+        {isSponsoredPlacement(position) ? '+ Criar anúncio' : position === 'hero' ? '+ Criar banner principal' : '+ Criar promoção'}
       </button>
     </div>;
   }
@@ -252,6 +266,12 @@ export function BannersPage() {
             <div className="grid gap-4 sm:grid-cols-2">{placement('promo-left')}{placement('promo-right')}</div>
           </section>
         </div>
+        <section className="rounded-2xl border border-blush-200 bg-white p-4">
+          <h2 className="mb-3 text-lg font-semibold">Anúncios patrocinados</h2>
+          <div className="grid gap-4 md:grid-cols-3">
+            {Object.keys(sponsoredPlacements).map(placement)}
+          </div>
+        </section>
       {draft.id || creating ? (
         <section className="admin-panel rounded-[1.75rem] border border-blush-200 bg-white p-5 shadow-sm sm:p-6"
           onChangeCapture={() => { setSaved(''); setError(''); }}>

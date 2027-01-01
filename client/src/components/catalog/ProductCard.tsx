@@ -1,6 +1,6 @@
 import { StarRow } from './ProductReviews';
 import { Check, Heart, ShoppingBag } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BrandArt } from '../visuals/BrandArt';
 import { useShop } from '../../context/ShopContext';
@@ -10,6 +10,8 @@ import { formatBRL } from '../../utils/money';
 export function ProductCard({ product }: { product: ProductCardData }) {
   const { addToCart, isFavorite, toggleFavorite } = useShop();
   const [notice, setNotice] = useState('');
+  const feedbackTimer = useRef<number>(undefined);
+  const [confirmation, setConfirmation] = useState(0);
   const { average, count } = product.reviewSummary ?? { average: null, count: 0 };
   const onSale = product.salePriceCents != null && product.salePriceCents < product.priceCents;
   const discount = onSale ? Math.floor((product.priceCents - product.effectivePriceCents) * 100 / product.priceCents) : 0;
@@ -19,7 +21,9 @@ export function ProductCard({ product }: { product: ProductCardData }) {
     if (!product.inStock) return;
     if (!addToCart(product)) return;
     setNotice('Adicionado');
-    window.setTimeout(() => setNotice(''), 1600);
+    setConfirmation(count => count + 1);
+    window.clearTimeout(feedbackTimer.current);
+    feedbackTimer.current = window.setTimeout(() => setNotice(''), 1600);
   }
 
   return (
@@ -43,7 +47,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
         </Link>
       </div>
       <p className="mt-3 truncate text-[11px] font-semibold tracking-[0.07em] text-ink-500 uppercase">{category?.name || 'Yo Beauty'}</p>
-      <h3 className="mt-1 line-clamp-2 min-h-10 text-sm leading-5 font-semibold text-ink-900 sm:text-base sm:leading-5">
+      <h3 className="mt-1 line-clamp-2 min-h-10 font-sans text-sm leading-5 font-semibold text-ink-900 sm:text-base sm:leading-5">
         <Link to={`/produto/${product.slug}`} className="transition group-hover:text-magenta-600">{product.name}</Link>
       </h3>
       <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-ink-500">
@@ -61,13 +65,14 @@ export function ProductCard({ product }: { product: ProductCardData }) {
         <Link to={`/produto/${product.slug}`} className="product-add btn-cart mt-auto text-center">Escolher opções</Link>
       ) : <button
         type="button"
-        className="product-add mt-auto inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-magenta-700 px-2 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-45"
+        className="product-add cart-feedback-button mt-auto inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-magenta-700 px-2 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-45"
         aria-label={(notice || (product.inStock ? "Adicionar ao carrinho" : "Sem estoque")) + ": " + product.name}
         onClick={add}
         disabled={!product.inStock}
         aria-live="polite"
       >
-        {product.inStock ? notice ? <Check size={14} aria-hidden /> : <ShoppingBag size={16} aria-hidden /> : null}
+        {notice && <span key={confirmation} className="cart-feedback-ring" aria-hidden />}
+        {product.inStock ? notice ? <Check key={confirmation} className="cart-confirmation" size={14} aria-hidden /> : <ShoppingBag size={16} aria-hidden /> : null}
         {notice || (product.inStock ? 'Adicionar ao carrinho' : 'Sem estoque')}
       </button>}
     </article>

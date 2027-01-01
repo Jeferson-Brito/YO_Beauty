@@ -29,7 +29,7 @@ export function HeroShowcase() {
         <span className="absolute -top-3 left-8 h-8 w-14 rounded-t-full border-4 border-gold-300 border-b-0" />
         <span className="absolute -top-3 right-8 h-8 w-14 rounded-t-full border-4 border-gold-300 border-b-0" />
         <span className="absolute top-16 left-1/2 h-20 w-20 -translate-x-1/2 rounded-full border-4 border-gold-300" />
-        <span className="absolute top-24 left-1/2 -translate-x-1/2 font-script text-3xl text-gold-300">Yo</span>
+        <span className="absolute top-24 left-1/2 -translate-x-1/2 font-sans text-3xl text-gold-300">Yo</span>
       </div>
       <span className="absolute bottom-8 left-6 h-28 w-10 rounded-full bg-white/85" />
       <span className="absolute bottom-6 left-20 h-36 w-12 rounded-full bg-[#ff5b97]" />

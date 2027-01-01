@@ -30,7 +30,7 @@ function StarPicker({ value, onChange }: { value: number; onChange: (rating: num
   const [hover, setHover] = useState(0);
   const shown = hover || value;
   return (
-    <div className="flex items-center gap-1" role="radiogroup" aria-label="Nota de 1 a 5 estrelas" onMouseLeave={() => setHover(0)}>
+    <div className="flex flex-wrap items-center gap-1" role="radiogroup" aria-label="Nota de 1 a 5 estrelas" onMouseLeave={() => setHover(0)}>
       {[1, 2, 3, 4, 5].map((star) => (
         <button
           key={star}
@@ -41,7 +41,7 @@ function StarPicker({ value, onChange }: { value: number; onChange: (rating: num
           onMouseEnter={() => setHover(star)}
           onFocus={() => setHover(star)}
           onClick={() => onChange(star)}
-          className={`grid h-9 w-9 place-items-center ${shown >= star ? 'text-gold-500' : 'text-blush-200'}`}
+          className={`grid size-11 shrink-0 place-items-center ${shown >= star ? 'text-gold-500' : 'text-blush-200'}`}
         >
           <Star size={22} fill={shown >= star ? 'currentColor' : 'none'} />
         </button>
@@ -84,6 +84,12 @@ export function ProductReviews({ slug }: { slug: string }) {
   const queryClient = useQueryClient();
   const reviews = useReviews(slug);
   const payload = reviews.data?.data;
+  const [filter, setFilter] = useState('all');
+  const [order, setOrder] = useState('recent');
+  const [visible, setVisible] = useState(4);
+  const entries = (payload?.reviews ?? []).filter(review => filter === 'all' || review.rating === Number(filter));
+  if (order === 'high') entries.sort((a, b) => b.rating - a.rating);
+  if (order === 'low') entries.sort((a, b) => a.rating - b.rating);
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState('');
   const [error, setError] = useState('');
@@ -132,12 +138,19 @@ export function ProductReviews({ slug }: { slug: string }) {
   }
 
   return (
-    <section className="mt-14">
-      <h2 className="type-section">Avaliações</h2>
+    <section id="avaliacoes" className="product-reviews mt-10 rounded-3xl border border-blush-200 bg-white p-4 sm:p-7" aria-labelledby="reviews-title">
+      <h2 id="reviews-title" className="type-section">Avaliações</h2>
+      <div className="mt-5 grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.65fr)]">
+      <div className="min-w-0 rounded-2xl bg-blush-50 p-4 sm:p-5">
+        <h3 className="font-semibold">Nota dos clientes</h3>
+        <ProductReviewSummary slug={slug} />
+        {payload?.summary.count ? (
+          <p className="mt-2 text-sm text-ink-500">Média de todas as avaliações publicadas.</p>
+        ) : null}
 
       {user?.role === 'CLIENT' ? (
         <form
-          className="mt-6 max-w-xl rounded-[28px] border border-blush-200 bg-blush-50 p-5"
+          className="mt-5 border-t border-blush-200 pt-5"
           onSubmit={(event) => {
             event.preventDefault();
             publish();
@@ -158,7 +171,8 @@ export function ProductReviews({ slug }: { slug: string }) {
               className="mt-1 w-full rounded-2xl border border-blush-200 bg-white px-4 py-3 text-sm outline-none focus:border-magenta-400"
             />
           </label>
-          {error ? <p className="mt-2 text-sm text-magenta-700">{error}</p> : null}
+          <p className="mt-1 text-right text-xs text-ink-500">{comment.length}/600</p>
+          {error ? <p role="alert" className="mt-2 text-sm text-magenta-700">{error}</p> : null}
           <button type="submit" className="btn-cart mt-4 max-w-xs" disabled={save.isPending}>
             {payload?.mine ? 'Atualizar avaliação' : 'Publicar avaliação'}
           </button>
@@ -172,8 +186,35 @@ export function ProductReviews({ slug }: { slug: string }) {
         </p>
       ) : null}
 
-      <ul className="mt-8 space-y-4">
-        {payload?.reviews.map((review) => (
+      </div>
+      <div className="min-w-0">
+        <h3 className="font-semibold">Opiniões sobre o produto</h3>
+        {reviews.isPending && <p className="mt-3 text-sm">Carregando avaliações…</p>}
+        {reviews.isError && <button type="button" className="page-button mt-3" onClick={() => void reviews.refetch()}>Tentar carregar novamente</button>}
+        {Boolean(payload?.reviews.length) && (
+          <>
+            {payload && payload.summary.count > payload.reviews.length && (
+              <p className="mt-2 text-sm text-ink-500">Mostrando as {payload.reviews.length} avaliações mais recentes antes dos filtros.</p>
+            )}
+            <div className="mt-3 grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
+              <label className="text-sm">Filtrar por nota
+                <select className="field mt-1" value={filter} onChange={event => { setFilter(event.target.value); setVisible(4); }}>
+                  <option value="all">Todas as notas</option>
+                  {[5, 4, 3, 2, 1].map(star => <option key={star} value={star}>{star} {star === 1 ? 'estrela' : 'estrelas'}</option>)}
+                </select>
+              </label>
+              <label className="text-sm">Ordenar por
+                <select className="field mt-1" value={order} onChange={event => { setOrder(event.target.value); setVisible(4); }}>
+                  <option value="recent">Mais recentes</option>
+                  <option value="high">Maior nota</option>
+                  <option value="low">Menor nota</option>
+                </select>
+              </label>
+            </div>
+          </>
+        )}
+        <ul className="mt-4 space-y-3">
+        {entries.slice(0, visible).map((review) => (
           <li key={review.id} className="rounded-[28px] border border-blush-200 bg-white p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -182,7 +223,7 @@ export function ProductReviews({ slug }: { slug: string }) {
               </div>
               <StarRow value={review.rating} label={`${review.rating} de 5 estrelas`} />
             </div>
-            <p className="mt-3 text-sm leading-6 text-ink-700">{review.comment}</p>
+            <p className="mt-3 break-words whitespace-pre-line text-sm leading-6 text-ink-700">{review.comment}</p>
             {review.mine || user?.role === 'ADMIN' ? (
               <button
                 type="button"
@@ -195,9 +236,14 @@ export function ProductReviews({ slug }: { slug: string }) {
           </li>
         ))}
       </ul>
-      {payload && payload.reviews.length === 0 ? (
-        <p className="mt-6 text-sm text-ink-500">Este produto ainda não recebeu comentários.</p>
-      ) : null}
+      {payload && entries.length === 0 && (
+        <p className="mt-4 text-sm text-ink-500">{payload.reviews.length ? 'Nenhuma avaliação com essa nota.' : 'Este produto ainda não recebeu avaliações.'}</p>
+      )}
+      {entries.length > visible && (
+        <button type="button" className="page-button mt-4" onClick={() => setVisible(count => count + 4)}>Mostrar mais avaliações</button>
+      )}
+      </div>
+      </div>
     </section>
   );
 }

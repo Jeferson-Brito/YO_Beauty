@@ -139,7 +139,7 @@ export const bannerWriteSchema = z.object({
   altText: z.string().trim().max(160).default(''),
   buttonText: z.string().trim().max(40).optional().nullable(),
   buttonUrl: optionalLink,
-  position: z.enum(['hero', 'promo-left', 'promo-right']),
+  position: z.enum(['hero', 'promo-left', 'promo-right', 'ad-home-top', 'ad-home-middle', 'ad-product-top']),
   active: z.boolean(),
   sortOrder,
   imageUrl: z.string().trim().max(300).nullable().optional(),

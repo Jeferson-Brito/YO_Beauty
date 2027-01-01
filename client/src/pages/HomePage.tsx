@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ArrowRight, Heart, MessageCircle, Package, CreditCard, Sparkles } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { SponsoredBanner } from '../components/catalog/SponsoredBanner';
 import { ProductCard } from '../components/catalog/ProductCard';
 import { useHome } from '../context/ShopContext';
 import type { StoreBanner } from '../types/catalog';
@@ -52,6 +53,7 @@ export function HomePage() {
           </div>
         </nav>
       )}
+      <div className="store-wrap my-2 empty:hidden"><SponsoredBanner banner={data.banners.find(banner => banner.position === 'ad-home-top')} /></div>
       {featured ? (
         <section data-reveal className="store-wrap py-8 sm:py-12">
           <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
@@ -72,6 +74,7 @@ export function HomePage() {
           </div>
         </section>
       ) : null}
+      <div className="store-wrap my-2 empty:hidden"><SponsoredBanner banner={data.banners.find(banner => banner.position === 'ad-home-middle')} /></div>
       {blocks.map((section) => (
         <section data-reveal key={section.id} className="store-wrap py-8">
           <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-end sm:gap-4">
