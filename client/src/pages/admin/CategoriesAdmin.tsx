@@ -1,3 +1,4 @@
+import { useToastFeedback } from '../../components/feedback/Toast';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -49,7 +50,9 @@ export function CategoriesPage() {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<Draft>(empty);
   const [error, setError] = useState('');
+  useToastFeedback(error, 'warning');
   const [saved, setSaved] = useState('');
+  useToastFeedback(saved, 'success');
   const [saving, setSaving] = useState(false);
 
   const rows = categories.data?.data ?? [];

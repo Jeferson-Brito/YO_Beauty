@@ -1,3 +1,4 @@
+import { useToastFeedback } from '../../components/feedback/Toast';
 import { useEffect, useState } from 'react';
 import type { Variant } from '../../types/catalog';
 import type { AdminImage } from '../../types/admin';
@@ -57,6 +58,7 @@ const field = 'min-w-0 rounded-xl border border-blush-200 bg-white px-3 py-2 tex
 export function ProductMedia({ value, change, busy }: { value: Media; change: (value: Media) => void; busy: boolean }) {
   const { photos, groups } = value;
   const [warning, setWarning] = useState('');
+  useToastFeedback(warning, 'warning');
   const gallery = (next: Photo[]) => { setWarning(''); change({ ...value, photos: next }); };
   const update = (i: number, next: Group) => change({ ...value, groups: groups.map((g, j) => i === j ? next : g) });
   return <fieldset disabled={busy} className="space-y-6 border-t border-blush-100 pt-5">

@@ -1,3 +1,4 @@
+import { useToastFeedback } from '../../components/feedback/Toast';
 import { orderStatusLabel } from '../../utils/order-status';
 import { ChevronDown, ClipboardList, Search } from 'lucide-react';
 import { Pagination } from '../../components/catalog/Pagination';
@@ -33,6 +34,7 @@ export function OrdersPage() {
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<string | null>(null);
   const [error, setError] = useState('');
+  useToastFeedback(error, 'warning');
   const [searchInput, setSearchInput] = useState('');
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('ALL');

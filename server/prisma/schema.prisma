@@ -64,6 +64,7 @@ model User {
   orders        Order[]
   favorites     Favorite[]
   reviews       ProductReview[]
+  accountCart   AccountCart?
   productChanges ProductChangeLog[]
   analyticsSessions AnalyticsSession[]
   analyticsEvents   AnalyticsEvent[]
@@ -192,6 +193,7 @@ model ProductReview {
   editedAt  DateTime?
   product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
   user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  helpfulVotes ReviewHelpfulVote[]
 
   @@index([productId, createdAt])
 }
@@ -459,4 +461,19 @@ model AnalyticsEvent {
   @@index([sessionId, occurredAt])
   @@index([productId, eventType])
   @@index([categoryId, eventType])
+}
+
+model AccountCart {
+  userId String @id
+  lines Json
+  appliedIds String[] @default([])
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model ReviewHelpfulVote {
+  reviewId String
+  voterKey String
+  review ProductReview @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+
+  @@id([reviewId, voterKey])
 }

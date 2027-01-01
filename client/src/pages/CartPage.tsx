@@ -1,3 +1,4 @@
+import { useToastFeedback } from '../components/feedback/Toast';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRight, ShoppingBag, Trash2, Truck, MessageCircle } from 'lucide-react';
 import { useState } from 'react';
@@ -52,9 +53,10 @@ function itemCountLabel(count: number) {
 }
 
 export function CartPage() {
-  const { cart, updateQuantity, removeFromCart } = useShop();
+  const { cart, updateQuantity, removeFromCart, cartLoading, cartError, retryCart } = useShop();
   const home = useHome();
   const [limitNotice, setLimitNotice] = useState<{ id: string; text: string } | null>(null);
+  useToastFeedback(limitNotice?.text, 'warning');
   const quote = useCartQuote();
   const quoted = quote.data?.data;
   const photos = new Map(cart.map((line) => [line.id, line.imageUrl]));
@@ -76,6 +78,8 @@ export function CartPage() {
   const threshold = home.data?.data.store.freeShippingThresholdCents ?? 0;
   const remaining = Math.max(0, threshold - subtotal);
   const progress = threshold > 0 ? Math.min(100, Math.round((subtotal / threshold) * 100)) : 0;
+  if (cartLoading) return <main className="store-wrap py-12" role="status">Sincronizando seu carrinho…</main>;
+  if (cartError) return <main className="store-wrap py-12"><p role="alert">{cartError}</p><button type="button" className="page-button mt-4" onClick={retryCart}>Tentar novamente</button></main>;
   const suggestions = cart.length > 0 ? [] : uniqueSuggestions(home.data?.data.sections ?? []);
 
   return (

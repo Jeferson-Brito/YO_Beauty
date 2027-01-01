@@ -1,3 +1,4 @@
+import { useToastFeedback } from '../../components/feedback/Toast';
 import { useQueryClient } from '@tanstack/react-query';
 import { apiSend, ApiError } from '../../services/api';
 import { useRef, useState } from 'react';
@@ -22,7 +23,9 @@ export function ThemePicker({ current }: { current: string }) {
   const client = useQueryClient();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  useToastFeedback(error, 'warning');
   const [success, setSuccess] = useState('');
+  useToastFeedback(success, 'success');
   async function apply() {
     if (candidate === current || saving) return;
     setSaving(true);

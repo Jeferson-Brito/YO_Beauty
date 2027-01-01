@@ -51,12 +51,12 @@ function authorFilter(viewer?: ReviewViewer) {
 }
 
 export const reviewService = {
-  async list(slug: string, viewer?: ReviewViewer) {
+  async list(slug: string, viewer?: ReviewViewer, voterKey?: string) {
     const { id: productId } = await activeProduct(slug);
     const where = { productId };
     const author = authorFilter(viewer);
     const [reviews, distribution, canReview] = await Promise.all([
-      prisma.productReview.findMany({ where, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 100, select: reviewSelect }),
+      prisma.productReview.findMany({ where, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 100, select: { ...reviewSelect, _count: { select: { helpfulVotes: true } }, helpfulVotes: { where: { voterKey: voterKey ?? '' }, select: { reviewId: true } } } }),
       prisma.productReview.groupBy({ by: ['rating'], where, _count: { _all: true } }),
       viewer && 'guestHash' in viewer ? guestCanReview(productId, viewer.guestHash) : Boolean(viewer),
     ]);
@@ -77,6 +77,8 @@ export const reviewService = {
         photos: review.photos,
         createdAt: review.createdAt.toISOString(),
         edited: review.editedAt !== null,
+        helpfulCount: review._count.helpfulVotes,
+        helpful: review.helpfulVotes.length > 0,
         mine: Boolean(author && (author.guestHash ? review.guestHash === author.guestHash : review.userId === author.userId)),
       })),
     };
@@ -130,6 +132,20 @@ export const reviewService = {
       if (removed.length) await tx.storedImage.deleteMany({ where: { key: { in: removed, startsWith: 'reviews/' } } });
       return review;
     }, { isolationLevel: 'Serializable' });
+  },
+
+  async setHelpful(slug: string, reviewId: string, voterKey: string, helpful: boolean, viewer?: ReviewViewer) {
+    const { id: productId } = await activeProduct(slug);
+    const review = await prisma.productReview.findFirst({ where: { id: reviewId, productId }, select: { userId: true, guestHash: true } });
+    if (!review) throw new AppError(404, 'Avaliação não encontrada.', 'REVIEW_NOT_FOUND');
+    if (viewer && ('guestHash' in viewer ? review.guestHash === viewer.guestHash : review.userId === viewer.id)) {
+      throw new AppError(403, 'Você não pode votar na própria avaliação.', 'OWN_REVIEW_VOTE');
+    }
+    if (helpful) {
+      await prisma.reviewHelpfulVote.createMany({ data: [{ reviewId, voterKey }], skipDuplicates: true });
+    } else {
+      await prisma.reviewHelpfulVote.deleteMany({ where: { reviewId, voterKey } });
+    }
   },
 
   async remove(slug: string, reviewId: string, viewer?: ReviewViewer) {

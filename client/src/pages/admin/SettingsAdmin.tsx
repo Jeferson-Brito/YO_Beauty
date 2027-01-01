@@ -1,3 +1,4 @@
+import { useToastFeedback } from '../../components/feedback/Toast';
 import { ThemePicker } from './ThemePicker';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
@@ -81,7 +82,9 @@ function SettingsForm({ initial }: { initial: AdminSettings }) {
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState<SettingsDraft>(() => fromSettings(initial));
   const [error, setError] = useState('');
+  useToastFeedback(error, 'warning');
   const [saved, setSaved] = useState('');
+  useToastFeedback(saved, 'success');
 
   function patch(partial: Partial<SettingsDraft>) {
     setDraft((current) => ({ ...current, ...partial }));
@@ -280,7 +283,9 @@ function PagesEditor() {
   const [content, setContent] = useState('');
   const [active, setActive] = useState(true);
   const [error, setError] = useState('');
+  useToastFeedback(error, 'warning');
   const [saved, setSaved] = useState('');
+  useToastFeedback(saved, 'success');
   const list = pages.data?.data ?? [];
   const selected = list.find((page) => page.id === pageId);
 

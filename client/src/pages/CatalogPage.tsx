@@ -1,3 +1,4 @@
+import { notify } from '../components/feedback/Toast';
 import { productDetailQuery } from '../components/catalog/productDetailQuery';
 import { SponsoredBanner } from '../components/catalog/SponsoredBanner';
 import { useQuery } from '@tanstack/react-query';
@@ -177,6 +178,7 @@ export function ProductPage() {
   const [notice, setNotice] = useState('');
   const [confirmation, setConfirmation] = useState(0);
   const [choices, setChoices] = useState<string[]>([]);
+  const [showOptionErrors, setShowOptionErrors] = useState(false);
   const [photoIndex, setPhotoIndex] = useState(0);
   const [photoRotationPaused, setPhotoRotationPaused] = useState(false);
   const photoDialog = useRef<HTMLDialogElement>(null);
@@ -203,6 +205,7 @@ export function ProductPage() {
     setQuantity(1);
     setNotice('');
     setChoices([]);
+    setShowOptionErrors(false);
     setPhotoIndex(0);
     setPhotoRotationPaused(false);
     setShareMessage('');
@@ -259,7 +262,9 @@ export function ProductPage() {
   function increase() {
     if (!item) return;
     if (room === 0 || quantity >= room) {
-      setNotice(stockLimitMessage(item.availableQuantity));
+      const message = stockLimitMessage(item.availableQuantity);
+      setNotice(message);
+      notify(message, 'warning');
       return;
     }
     setNotice('');
@@ -268,11 +273,18 @@ export function ProductPage() {
 
   function add(goToCheckout = false) {
     if (product.isPlaceholderData || !item?.inStock) return;
-    if (inCart + quantity > item.availableQuantity) {
-      setNotice(stockLimitMessage(item.availableQuantity));
+    if (missing) {
+      setShowOptionErrors(true);
+      notify('Selecione as opções destacadas para continuar.', 'warning');
+      requestAnimationFrame(() => document.getElementById('product-option-' + groups.indexOf(missing))?.focus());
       return;
     }
-    if (missing) return;
+    if (inCart + quantity > item.availableQuantity) {
+      const message = stockLimitMessage(item.availableQuantity);
+      setNotice(message);
+      notify(message, 'warning');
+      return;
+    }
     const selection = groups.map<[string, string]>((group, i) => [group.name, choices[i]]);
     const suffix = selection.map(pair => pair.join(': ')).join(' · ');
     if (!addToCart({ ...item, name: suffix ? item.name + ' — ' + suffix : item.name,
@@ -358,8 +370,10 @@ export function ProductPage() {
               try {
                 await navigator.clipboard.writeText(window.location.href.split('#')[0]);
                 setShareMessage('Link copiado');
+                notify('Link do produto copiado.');
               } catch {
                 setShareMessage('Copie o endereço do produto pela barra do navegador.');
+                notify('Não foi possível copiar o link automaticamente.', 'warning');
               }
             }}><Share2 size={18} aria-hidden /></button>
           </div>
@@ -373,7 +387,9 @@ export function ProductPage() {
           </p>
 
           {groups.map((group, i) => (
-            <fieldset key={group.name} className="mt-5">
+            <fieldset key={group.name} id={'product-option-' + i} tabIndex={-1}
+              aria-describedby={showOptionErrors && !selected[i] ? 'product-option-error-' + i : undefined}
+              className={`mt-5 scroll-mt-[var(--store-header-offset,100px)] rounded-xl ${showOptionErrors && !selected[i] ? 'border border-red-500 p-3' : ''}`}>
               <legend className="mb-2 font-semibold">{group.name} <span className="text-sm font-normal text-ink-500">{choices[i] || '· Escolha uma opção'}</span></legend>
               <div className="flex flex-wrap gap-2">
                 {group.options.map(option => (
@@ -393,11 +409,18 @@ export function ProductPage() {
                   </button>
                 ))}
               </div>
+            {showOptionErrors && !selected[i] && (
+                <p id={'product-option-error-' + i} className="mt-2 text-sm font-medium text-red-700">
+                  {['cor', 'tamanho', 'modelo'].includes(group.name.toLocaleLowerCase('pt-BR'))
+                    ? 'Escolha ' + (group.name.toLocaleLowerCase('pt-BR') === 'cor' ? 'a ' : 'o ') + group.name.toLocaleLowerCase('pt-BR') + '.'
+                    : 'Escolha uma opção de ' + group.name + '.'}
+                </p>
+              )}
             </fieldset>
           ))}
           {hasVariants && (
-            <button type="button" className="btn-cart mt-4 min-h-11 min-[720px]:hidden" disabled={product.isPlaceholderData || !item.inStock || !!missing} onClick={() => add(true)}>
-            {!item.inStock ? 'Sem estoque' : missing ? 'Escolha ' + missing.name : 'Comprar agora'}
+            <button type="button" className="btn-cart mt-4 min-h-11 min-[720px]:hidden" disabled={product.isPlaceholderData || !item.inStock} onClick={() => add(true)}>
+            {!item.inStock ? 'Sem estoque' : 'Comprar agora'}
           </button>
           )}
         </div>
@@ -427,13 +450,13 @@ export function ProductPage() {
             </button>
           </div>
           <div className="mt-4 grid gap-2">
-            <button type="button" className={`btn-cart min-h-11 ${hasVariants ? 'max-[719px]:hidden' : ''}`} disabled={product.isPlaceholderData || !item.inStock || !!missing} onClick={() => add(true)}>
+            <button type="button" className={`btn-cart min-h-11 ${hasVariants ? 'max-[719px]:hidden' : ''}`} disabled={product.isPlaceholderData || !item.inStock} onClick={() => add(true)}>
               Comprar agora
             </button>
-            <button type="button" className="btn-cart cart-feedback-button product-cart-secondary min-h-11 w-full" disabled={product.isPlaceholderData || !item.inStock || !!missing} onClick={() => add()}>
+            <button type="button" className="btn-cart cart-feedback-button product-cart-secondary min-h-11 w-full" disabled={product.isPlaceholderData || !item.inStock} onClick={() => add()}>
               {notice === 'Adicionado ao carrinho' && <span key={'ring-' + confirmation} className="cart-feedback-ring" aria-hidden />}
               {notice === 'Adicionado ao carrinho' && <Check key={confirmation} className="cart-confirmation mr-2 shrink-0" size={18} aria-hidden />}
-              {!item.inStock ? 'Sem estoque' : missing ? 'Escolha ' + missing.name : 'Adicionar ao carrinho'}
+              {!item.inStock ? 'Sem estoque' : 'Adicionar ao carrinho'}
             </button>
           </div>
           <div className="mt-3 flex min-h-6 flex-wrap items-center gap-x-4 text-sm text-magenta-700">

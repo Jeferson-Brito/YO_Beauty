@@ -1,3 +1,4 @@
+import { useToastFeedback, notify } from '../components/feedback/Toast';
 import { orderStatusLabel } from '../utils/order-status';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
@@ -48,12 +49,13 @@ type StoreOrder = {
 };
 
 export function CheckoutPage() {
-  const { user, authLoading, cart, clearCart } = useShop();
+  const { user, authLoading, cart, clearCart, cartLoading, cartError, retryCart } = useShop();
   const quote = useCartQuote();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const home = useHome();
   const [error, setError] = useState('');
+  useToastFeedback(error, 'warning');
   const [pending, setPending] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethodId | ''>('');
   const [cepStatus, setCepStatus] = useState('');
@@ -83,7 +85,8 @@ export function CheckoutPage() {
     setForm((current) => (current.recipientName ? current : { ...current, recipientName: user.name }));
   }, [user]);
 
-  if (authLoading) return <main className="store-wrap py-16">Carregando...</main>;
+  if (authLoading || cartLoading) return <main className="store-wrap py-16" role="status">Carregando carrinho…</main>;
+  if (cartError) return <main className="store-wrap py-12"><p role="alert">{cartError}</p><button type="button" className="page-button mt-4" onClick={retryCart}>Tentar novamente</button></main>;
   if (cart.length === 0) {
     return (
       <main className="store-wrap py-16">
@@ -165,6 +168,7 @@ export function CheckoutPage() {
       showWhatsapp(popup, href);
       void queryClient.invalidateQueries({ queryKey: ['my-orders'] });
       clearCart();
+      notify('Pedido registrado.');
       navigate(`/pedido/${response.data.id}`);
     } catch (caught) {
       popup?.close();
@@ -284,6 +288,7 @@ export function OrderPage() {
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [cancelError, setCancelError] = useState('');
+  useToastFeedback(cancelError, 'warning');
   const home = useHome();
   const order = useQuery({
     queryKey: ['order', id, user?.id ?? 'guest'],
@@ -355,6 +360,7 @@ export function OrderPage() {
               await apiSend(`/api/orders/${id}/cancel`, 'POST');
               await Promise.all([queryClient.invalidateQueries({ queryKey: ['order', id] }), queryClient.invalidateQueries({ queryKey: ['my-orders'] }), queryClient.invalidateQueries({ queryKey: ['admin'] }), queryClient.invalidateQueries({ queryKey: ['home'] }), queryClient.invalidateQueries({ queryKey: ['products'] })]);
               setConfirmCancel(false);
+              notify('Pedido cancelado.');
             } catch (error) { setCancelError(error instanceof ApiError ? error.message : 'Não foi possível cancelar o pedido.'); }
             finally { setCancelling(false); }
           }}>{cancelling ? 'Cancelando...' : 'Confirmar cancelamento'}</button><button type="button" className="text-link text-sm" disabled={cancelling} onClick={() => setConfirmCancel(false)}>Manter pedido</button></div></div> : <button type="button" className="text-link text-sm" onClick={() => setConfirmCancel(true)}>Cancelar pedido</button>}

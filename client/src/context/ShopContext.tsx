@@ -1,5 +1,7 @@
+import { notify } from '../components/feedback/Toast';
+import { applyCartOperation, useAccountCart, type CartOperation, type GuestCart } from './useAccountCart';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { apiGet, apiSend } from '../services/api';
 import { track } from '../services/analytics';
 import type { DataResponse, HomeData, ProductCard, SessionUser } from '../types/catalog';
@@ -23,6 +25,9 @@ type ShopContextValue = {
   logout: () => Promise<void>;
   cart: CartLine[];
   cartCount: number;
+  cartLoading: boolean;
+  cartError: string;
+  retryCart: () => void;
   addToCart: (product: ProductCard, quantity?: number, selection?: Selection) => boolean;
   updateQuantity: (id: string, quantity: number) => void;
   removeFromCart: (id: string) => void;
@@ -36,26 +41,17 @@ const ShopContext = createContext<ShopContextValue | null>(null);
 const CART_KEY = 'yb_cart';
 const FAVORITE_KEY = 'yb_favorites';
 
-function mergeCart(current: CartLine[], product: ProductCard, quantity: number, selection: Selection): CartLine[] {
-  const id = selection.length ? JSON.stringify([product.id, selection]) : product.id;
-  const existing = current.find((line) => line.id === id);
-  if (!existing) {
-    return [
-      ...current,
-      {
-        id, productId: product.id, selection,
-        slug: product.slug,
-        name: product.name,
-        unitPriceCents: product.effectivePriceCents,
-        imageUrl: product.coverImageUrl,
-        quantity,
-      },
-    ];
-  }
-  return current.map((line) => {
-    if (line.id !== id) return line;
-    return { ...line, quantity: line.quantity + quantity };
-  });
+function makeLine(product: ProductCard, quantity: number, selection: Selection): CartLine {
+  return {
+    id: selection.length ? JSON.stringify([product.id, selection]) : product.id,
+    productId: product.id,
+    selection,
+    slug: product.slug,
+    name: product.name,
+    unitPriceCents: product.effectivePriceCents,
+    imageUrl: product.coverImageUrl,
+    quantity,
+  };
 }
 
 function readJson<T>(key: string, fallback: T): T {
@@ -80,13 +76,34 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       return body.data;
     },
   });
-  const [cart, setCart] = useState<CartLine[]>(() => readJson<CartLine[]>(CART_KEY, []));
+  const [guest, setGuest] = useState<GuestCart>(() => {
+    const saved = readJson<GuestCart | CartLine[]>(CART_KEY, []);
+    return Array.isArray(saved) ? { id: crypto.randomUUID(), lines: saved } : saved;
+  });
+  const consumeGuest = useCallback((id: string) => setGuest(previous =>
+    previous.id === id ? { id: crypto.randomUUID(), lines: [] } : previous,
+  ), []);
+  const account = useAccountCart(session.data?.id, guest, consumeGuest);
+  const cart = session.data ? account.lines : guest.lines;
   const [favorites, setFavorites] = useState<string[]>(() => readJson<string[]>(FAVORITE_KEY, []));
 
-  useEffect(() => localStorage.setItem(CART_KEY, JSON.stringify(cart)), [cart]);
+  useEffect(() => localStorage.setItem(CART_KEY, JSON.stringify(guest)), [guest]);
   useEffect(() => localStorage.setItem(FAVORITE_KEY, JSON.stringify(favorites)), [favorites]);
 
   const value = useMemo<ShopContextValue>(() => {
+    function updateCart(operation: CartOperation) {
+      if (session.isLoading || (session.data && !account.ready)) {
+        notify(account.error || 'Aguarde enquanto sincronizamos o carrinho da sua conta.', 'warning');
+        return false;
+      }
+      if (session.data) account.change(operation);
+      else {
+        setGuest(current => ({ ...current, id: crypto.randomUUID(), lines: applyCartOperation(current.lines, operation) }));
+        if (operation.kind === 'add') notify('Produto adicionado ao carrinho.');
+        if (operation.kind === 'remove') notify('Produto removido do carrinho.', 'info');
+      }
+      return true;
+    }
     const cartCount = cart.reduce((sum, line) => sum + line.quantity, 0);
     return {
       user: session.data ?? null,
@@ -100,31 +117,33 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       },
       cart,
       cartCount,
+      cartLoading: session.isLoading || Boolean(session.data && account.loading),
+      cartError: session.data ? account.error : '',
+      retryCart: account.retry,
       addToCart: (product, quantity = 1, selection = []) => {
         if ((product.variants?.length ?? 0) !== selection.length) return false;
         if (!product.inStock || !Number.isSafeInteger(quantity) || quantity < 1) return false;
+        if (!updateCart({ kind: 'add', line: makeLine(product, quantity, selection) })) return false;
         track('add_to_cart', { productId: product.id, properties: { quantity } });
-        setCart((current) => mergeCart(current, product, quantity, selection));
         return true;
       },
       updateQuantity: (id, quantity) => {
         if (quantity <= 0) track('remove_from_cart', { productId: cart.find(row => row.id === id)?.productId ?? id, properties: { quantity: 1 } });
-        setCart((current) =>
-          quantity <= 0 ? current.filter((line) => line.id !== id) : current.map((line) => (line.id === id ? { ...line, quantity } : line)),
-        );
+        updateCart(quantity <= 0 ? { kind: 'remove', lineId: id } : { kind: 'quantity', lineId: id, quantity });
       },
       removeFromCart: (id) => {
         track('remove_from_cart', { productId: cart.find(row => row.id === id)?.productId ?? id, properties: { quantity: 1 } });
-        setCart((current) => current.filter((line) => line.id !== id));
+        updateCart({ kind: 'remove', lineId: id });
       },
-      clearCart: () => setCart([]),
+      clearCart: () => { updateCart({ kind: 'clear' }); },
       favorites,
       toggleFavorite: (id) => {
+        notify(favorites.includes(id) ? 'Removido dos favoritos.' : 'Adicionado aos favoritos.', 'info');
         setFavorites((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]));
       },
       isFavorite: (id) => favorites.includes(id),
     };
-  }, [cart, favorites, queryClient, session.data, session.isLoading]);
+  }, [cart, favorites, queryClient, session.data, session.isLoading, account]);
 
   return <ShopContext.Provider value={value}>{children}</ShopContext.Provider>;
 }

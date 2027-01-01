@@ -87,6 +87,8 @@ export type ProductReview = {
   photos: string[];
   createdAt: string;
   edited: boolean;
+  helpfulCount: number;
+  helpful: boolean;
   mine: boolean;
 };
 

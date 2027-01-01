@@ -991,3 +991,59 @@ body:has(.storefront-loader) { overflow: hidden; }
 .review-popover[data-placement="above"] .review-popover-panel { top: auto; bottom: 100%; }
 
 .review-popover-panel { max-height: var(--review-popover-max-height, 60dvh); overflow-y: auto; overscroll-behavior: contain; }
+
+.shop-toast-viewport {
+  position: fixed;
+  inset: auto max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) auto;
+  z-index: 150;
+  width: min(360px, calc(100vw - 24px));
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: visible;
+  pointer-events: none;
+}
+.shop-toast { margin-top: 8px; pointer-events: auto; animation: shop-toast-in .24s ease-out both; }
+.shop-toast-body {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 52px;
+  padding: 6px 8px 6px 12px;
+  border-radius: 12px;
+  background: #20262d;
+  color: white;
+  box-shadow: 0 8px 24px #0003;
+  font-size: .875rem;
+  touch-action: pan-y;
+  user-select: none;
+}
+.shop-toast[data-kind="success"] .shop-toast-body > svg { color: #8ce0bc; }
+.shop-toast[data-kind="warning"] .shop-toast-body > svg { color: #ffd286; }
+.shop-toast[data-kind="info"] .shop-toast-body > svg { color: #a9d9fa; }
+.shop-toast-leaving { animation: shop-toast-out .22s ease-in both; }
+@keyframes shop-toast-in { from { opacity: 0; transform: translateX(18px); } }
+@keyframes shop-toast-out { to { opacity: 0; transform: translateX(22px); } }
+@media (prefers-reduced-motion: reduce) {
+  .shop-toast, .shop-toast-leaving { animation-duration: .01ms; }
+}
+
+.review-helpful {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  margin-top: 10px;
+  padding-inline: 10px;
+  border: 1px solid var(--color-blush-200);
+  border-radius: 999px;
+  color: var(--color-ink-700);
+  font-size: .8rem;
+}
+.review-helpful:not(:disabled):hover, .review-helpful[aria-pressed="true"] {
+  background: var(--color-blush-100);
+  color: var(--color-magenta-700);
+  border-color: var(--color-magenta-400);
+}

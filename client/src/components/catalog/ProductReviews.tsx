@@ -1,5 +1,6 @@
+import { notify, useToastFeedback } from '../feedback/Toast';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, Ellipsis, SlidersHorizontal, Star, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Ellipsis, SlidersHorizontal, Star, ThumbsUp, X } from 'lucide-react';
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type SyntheticEvent } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useShop } from '../../context/ShopContext';
@@ -147,6 +148,7 @@ export function ProductReviews({ slug }: { slug: string }) {
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState('');
   const [error, setError] = useState('');
+  useToastFeedback(error, 'warning');
   const [success, setSuccess] = useState('');
   const [editing, setEditing] = useState<ProductReview | null>(null);
   const [, refreshTime] = useState(0);
@@ -156,6 +158,8 @@ export function ProductReviews({ slug }: { slug: string }) {
   const canEdit = (review: ProductReview) => review.mine && (admin || now < deadline(review));
   const canDelete = (review: ProductReview) => admin || canEdit(review);
   const nextExpiry = Math.min(...(payload?.reviews ?? []).filter(review => review.mine && deadline(review) > now).map(deadline));
+  const deleteDialog = useRef<HTMLDialogElement>(null);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
   const reviewDialog = useRef<HTMLDialogElement>(null);
   const reviewSection = useRef<HTMLElement>(null);
   const popoverGroup = 'review-popovers-' + slug;
@@ -261,6 +265,7 @@ export function ProductReviews({ slug }: { slug: string }) {
     onSuccess: async () => {
       setError('');
       setSuccess('Sua avaliação foi salva.');
+      notify('Sua avaliação foi salva.');
       reviewDialog.current?.close();
       clearDraft();
       await refreshRatings();
@@ -274,12 +279,24 @@ export function ProductReviews({ slug }: { slug: string }) {
     mutationFn: (reviewId: string) => apiSend(`/api/products/${slug}/reviews/${reviewId}`, 'DELETE'),
     onSuccess: async (_data, reviewId) => {
       if (editing?.id === reviewId) clearDraft();
+      deleteDialog.current?.close();
       setSuccess('Avaliação excluída.');
+      notify('Avaliação excluída.');
       await refreshRatings();
     },
     onError: (caught) => {
-      setError(caught instanceof ApiError ? caught.message : 'Não foi possível excluir a avaliação.');
+      const message = caught instanceof ApiError ? caught.message : 'Não foi possível excluir a avaliação.';
+      notify(message, 'warning');
     },
+  });
+
+  const vote = useMutation({
+    mutationFn: (review: ProductReview) => apiSend('/api/products/' + slug + '/reviews/' + review.id + '/helpful', 'PUT', { helpful: !review.helpful }),
+    onSuccess: async (_data, review) => {
+      await queryClient.invalidateQueries({ queryKey: ['reviews', slug] });
+      notify(review.helpful ? 'Voto removido.' : 'Avaliação marcada como útil.', 'info');
+    },
+    onError: error => notify(error instanceof ApiError ? error.message : 'Não foi possível registrar o voto.', 'warning'),
   });
 
   function publish() {
@@ -385,7 +402,7 @@ export function ProductReviews({ slug }: { slug: string }) {
                       {canDelete(review) && (
                         <button type="button" disabled={remove.isPending} onClick={event => {
                           event.currentTarget.closest('details')?.removeAttribute('open');
-                          setError(''); setSuccess(''); remove.mutate(review.id);
+                          setError(''); setSuccess(''); setDeleteId(review.id); deleteDialog.current?.showModal();
                         }}>Excluir</button>
                       )}
                     </div>
@@ -401,6 +418,9 @@ export function ProductReviews({ slug }: { slug: string }) {
               ))}
             </div>}
             <p className="mt-3 break-words whitespace-pre-line text-sm leading-6 text-ink-700">{review.comment}</p>
+            <button type="button" aria-pressed={Boolean(review.helpful)} disabled={review.mine || vote.isPending} className="review-helpful" onClick={() => vote.mutate(review)}>
+              Útil <ThumbsUp size={15} aria-hidden /> <span>{review.helpfulCount ?? 0}</span>
+            </button>
           </li>
         ))}
       </ul>
@@ -412,6 +432,21 @@ export function ProductReviews({ slug }: { slug: string }) {
       )}
       </div>
       </div>
+      <dialog ref={deleteDialog} className="review-dialog" role="alertdialog" aria-labelledby="review-delete-title" aria-describedby="review-delete-description"
+        onCancel={event => { if (remove.isPending) event.preventDefault(); }} onClose={() => setDeleteId(null)}>
+        <header className="review-dialog-heading">
+          <h3 id="review-delete-title" className="text-lg font-semibold">Excluir avaliação?</h3>
+        </header>
+        <div className="p-4">
+          <p id="review-delete-description" className="text-sm leading-6 text-ink-700">O comentário e as fotos anexadas serão removidos.</p>
+          <div className="review-dialog-actions">
+            <button type="button" autoFocus className="page-button" disabled={remove.isPending} onClick={() => deleteDialog.current?.close()}>Manter avaliação</button>
+            <button type="button" className="btn-cart" disabled={!deleteId || remove.isPending} onClick={() => { if (deleteId) remove.mutate(deleteId); }}>
+              {remove.isPending ? 'Excluindo…' : 'Excluir avaliação'}
+            </button>
+          </div>
+        </div>
+      </dialog>
       <dialog ref={reviewDialog} className="review-dialog" aria-labelledby="review-dialog-title"
         onCancel={event => { if (save.isPending) event.preventDefault(); }}
         onClose={() => { clearDraft(); setError(''); }}>

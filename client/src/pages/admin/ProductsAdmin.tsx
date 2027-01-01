@@ -1,3 +1,4 @@
+import { useToastFeedback } from '../../components/feedback/Toast';
 import { ProductMedia, prepareGroups, savePhotos, type Media } from './ProductMedia';
 import { Plus } from 'lucide-react';
 import { Pagination } from '../../components/catalog/Pagination';
@@ -172,6 +173,7 @@ function ProductForm({ product, photoError = '' }: { product?: AdminProduct; pho
   const [draft, setDraft] = useState<Draft>(() => draftFrom(product));
   const [error, setError] = useState(photoError);
   const [saved, setSaved] = useState('');
+  useToastFeedback(saved, 'success');
   const [saving, setSaving] = useState(false);
   const [media, setMedia] = useState<Media>({ photos: product?.images ?? [], groups: product?.variants ?? [] });
 

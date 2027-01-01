@@ -1,3 +1,4 @@
+import { useToastFeedback } from '../../components/feedback/Toast';
 import { ArrowLeft, ArrowUpRight, BarChart3, ChevronRight, ClipboardList, Eye, EyeOff, ImageIcon, LayoutGrid, LogOut, Menu, Package, Settings, Store, Tags, X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
@@ -67,6 +68,7 @@ export function AdminLayout() {
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const [exitError, setExitError] = useState('');
+  useToastFeedback(exitError, 'warning');
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
     let compact = false;
@@ -155,6 +157,7 @@ export function AdminLoginPage() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  useToastFeedback(error, 'warning');
   const [pending, setPending] = useState(false);
 
   if (authLoading) return <main className="p-10">Carregando...</main>;

@@ -1,3 +1,4 @@
+import { useToastFeedback } from '../components/feedback/Toast';
 import { AccountDetails } from './AccountDetails';
 import { orderStatusLabel } from '../utils/order-status';
 import { ArrowRight, ChevronRight, Eye, EyeOff, Heart, LogOut, Mail, Package, Search, ShieldCheck, ShoppingBag, Sparkles, UserRound } from 'lucide-react';
@@ -49,6 +50,7 @@ export function LoginPage() {
   const destination = nextPath(params.get('next'));
   const { refreshUser } = useShop();
   const [error, setError] = useState('');
+  useToastFeedback(error, 'warning');
   const [showPassword, setShowPassword] = useState(false);
   const form = useForm<z.infer<typeof loginSchema>>({ resolver: zodResolver(loginSchema) });
 
@@ -108,6 +110,7 @@ export function RegisterPage() {
   const destination = nextPath(params.get('next'));
   const { refreshUser } = useShop();
   const [error, setError] = useState('');
+  useToastFeedback(error, 'warning');
   const [showPassword, setShowPassword] = useState(false);
   const form = useForm<z.input<typeof registerSchema>>({ resolver: zodResolver(registerSchema), defaultValues: { acceptedTerms: false } });
   const termsAccepted = form.watch('acceptedTerms') === true;
@@ -188,6 +191,7 @@ export function AccountPage() {
   const showDetails = params.get('secao') === 'dados';
   const navigate = useNavigate();
   const [exitError, setExitError] = useState('');
+  useToastFeedback(exitError, 'warning');
   const [leaving, setLeaving] = useState(false);
   if (authLoading) return <main className="store-wrap py-12 text-ink-500" role="status">Carregando sua conta…</main>;
   if (!user) return <LoginPage />;

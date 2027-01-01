@@ -1,3 +1,4 @@
+import { ToastViewport } from './components/feedback/Toast';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from 'react-router-dom';
 import { ShopProvider } from './context/ShopContext';
@@ -17,6 +18,7 @@ export function App() {
     <QueryClientProvider client={queryClient}>
       <ShopProvider>
         <RouterProvider router={router} />
+        <ToastViewport />
       </ShopProvider>
     </QueryClientProvider>
   );

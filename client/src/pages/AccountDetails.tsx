@@ -1,3 +1,4 @@
+import { useToastFeedback } from '../components/feedback/Toast';
 import { Eye, EyeOff } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useShop } from '../context/ShopContext';
@@ -35,6 +36,8 @@ export function AccountDetails({ user }: { user: SessionUser }) {
   const [name, setName] = useState(user.name.includes('@') ? '' : user.name);
   const [profileFeedback, setProfileFeedback] = useState<Feedback>();
   const [passwordFeedback, setPasswordFeedback] = useState<Feedback>();
+  useToastFeedback(profileFeedback?.message, profileFeedback?.failed ? 'warning' : 'success');
+  useToastFeedback(passwordFeedback?.message, passwordFeedback?.failed ? 'warning' : 'success');
   const [savingProfile, setSavingProfile] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
 

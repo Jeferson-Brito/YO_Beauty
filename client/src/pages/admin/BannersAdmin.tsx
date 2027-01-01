@@ -1,3 +1,4 @@
+import { useToastFeedback } from '../../components/feedback/Toast';
 import { isSponsoredPlacement, sponsoredPlacements, SponsoredBanner } from '../../components/catalog/SponsoredBanner';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Hero, PromoBanner } from '../HomePage';
@@ -98,7 +99,9 @@ export function BannersPage() {
   const [draft, setDraft] = useState<Draft>(empty);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState('');
+  useToastFeedback(error, 'warning');
   const [saved, setSaved] = useState('');
+  useToastFeedback(saved, 'success');
   const [saving, setSaving] = useState(false);
 
   const [file, setFile] = useState<File | null>(null);
