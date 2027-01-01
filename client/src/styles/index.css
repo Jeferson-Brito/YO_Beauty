@@ -663,6 +663,7 @@ body:has(.storefront-loader) { overflow: hidden; }
 .product-reviews { scroll-margin-top: var(--store-header-offset, 145px); }
 
 .store-footer {
+  --footer-open-background: color-mix(in srgb, var(--color-magenta-900) 62%, #1b1017);
   border-top: 1px solid var(--color-blush-200);
   background: white;
   color: var(--color-ink-900);
@@ -687,7 +688,7 @@ body:has(.storefront-loader) { overflow: hidden; }
 .footer-disclosure[open] .footer-less { display: inline; }
 .footer-disclosure[open] .footer-toggle svg { transform: rotate(180deg); }
 .footer-expanded {
-  background: color-mix(in srgb, var(--color-magenta-900) 62%, #1b1017);
+  background: var(--footer-open-background);
   color: white;
 }
 .footer-columns { display: grid; gap: 14px 28px; padding-block: 16px; }
@@ -716,6 +717,14 @@ body:has(.storefront-loader) { overflow: hidden; }
 }
 .footer-links :is(a, button):hover, .footer-columns a:hover { text-decoration: underline; }
 .footer-essentials > p { text-align: center; }
+.store-footer:has(> .footer-disclosure[open]) {
+  background: var(--footer-open-background);
+  color: white;
+}
+.footer-disclosure[open] .footer-toggle,
+.footer-disclosure[open] + .footer-essentials > p a { color: white; }
+.footer-disclosure[open] .footer-toggle:hover { background: rgb(255 255 255 / .1); }
+.footer-disclosure[open] + .footer-essentials > p { color: rgb(255 255 255 / .85); }
 @media (min-width: 600px) {
   .footer-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
