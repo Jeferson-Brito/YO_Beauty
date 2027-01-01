@@ -58,9 +58,17 @@ function useReviews(slug: string) {
   });
 }
 
-export function ProductReviewSummary({ slug }: { slug: string }) {
+export function ProductReviewSummary({ slug, cardSummary }: { slug: string; cardSummary?: ReviewsPayload['summary'] }) {
   const reviews = useReviews(slug);
-  const summary = reviews.data?.data.summary;
+  const summary = reviews.data?.data.summary ?? cardSummary;
+  if (summary && cardSummary) {
+    return (
+      <span className="mt-3 inline-flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-ink-500">
+        <StarRow value={summary.average ?? 0} size={14} label={summary.average == null ? 'Sem nota' : 'Nota ' + summary.average.toLocaleString('pt-BR') + ' de 5'} />
+        <span>({summary.count.toLocaleString('pt-BR')} {summary.count === 1 ? 'avaliação' : 'avaliações'})</span>
+      </span>
+    );
+  }
   if (!summary) return null;
   if (summary.count === 0 || summary.average == null) {
     return <p className="mt-3 text-sm text-ink-500">Ainda sem avaliações</p>;

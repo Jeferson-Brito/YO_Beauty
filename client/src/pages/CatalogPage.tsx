@@ -364,7 +364,7 @@ export function ProductPage() {
             }}><Share2 size={18} aria-hidden /></button>
           </div>
           <p role="status" className="text-sm text-magenta-700">{shareMessage}</p>
-          <a href="#avaliacoes" className="inline-block underline-offset-4 hover:underline"><ProductReviewSummary slug={item.slug} /></a>
+          <a href="#avaliacoes" className="inline-block underline-offset-4 hover:underline"><ProductReviewSummary slug={item.slug} cardSummary={item.reviewSummary ?? { average: null, count: 0 }} /></a>
           {item.shortDescription && <p className="mt-3 text-sm leading-6 text-ink-700">{item.shortDescription}</p>}
           <p className="mt-5 flex flex-wrap items-baseline gap-x-3 text-price">
             {onSale ? <span className="text-base text-ink-500 line-through">{formatBRL(item.priceCents)}</span> : null}
