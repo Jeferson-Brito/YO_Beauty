@@ -671,7 +671,7 @@ body:has(.storefront-loader) { overflow: hidden; }
 .footer-toggle {
   display: flex;
   width: fit-content;
-  min-height: 44px;
+  min-height: 38px;
   margin: 0 auto;
   align-items: center;
   gap: 6px;
