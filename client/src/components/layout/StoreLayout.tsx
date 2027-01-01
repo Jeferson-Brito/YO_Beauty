@@ -338,13 +338,7 @@ function SiteHeader({ categories }: { categories: { name: string; slug: string }
           <NavLink to="/lancamentos" className="py-3 aria-[current=page]:text-magenta-700">Lançamentos</NavLink>
           <NavLink to="/ofertas" className="py-3 text-magenta-700">Ofertas</NavLink>
         </nav>
-      <nav inert={compact} className={`header-categories store-wrap hidden items-start justify-center lg:flex ${compact ? 'gap-x-6 gap-y-2 pb-2' : 'gap-x-6 gap-y-3 pb-4'}`} aria-label="Categorias">
-        <NavLink to="/lancamentos" className="nav-link inline-flex h-5 items-center gap-2">Novidades <Sparkles size={14} className="text-gold-700" /></NavLink>
-        {categoryLinks.filter(category => category.name.length < 14).slice(0, 3).map(category => (
-          <NavLink key={category.slug} className="nav-link inline-flex h-5 items-center capitalize" to={'/categoria/' + category.slug}>{category.name.toLocaleLowerCase('pt-BR')}</NavLink>
-        ))}
-        <NavLink to="/pedidos" className="nav-link inline-flex h-5 items-center">Meus pedidos</NavLink>
-        <NavLink to="/produtos" className="nav-link inline-flex h-5 items-center">Todos os produtos</NavLink>
+      <nav inert={compact} className={`header-categories store-wrap hidden items-start justify-center lg:flex ${compact ? 'gap-x-6 gap-y-2 pb-2' : 'gap-x-6 gap-y-3 pb-4'}`} aria-label="Navegação principal">
         <div
           className={`category-menu relative flex ${categoryMenuOpen ? 'is-open' : ''}`}
           onMouseEnter={() => setCategoryMenuOpen(true)}
@@ -359,6 +353,7 @@ function SiteHeader({ categories }: { categories: { name: string; slug: string }
           </button>
           <div className="category-dropdown pointer-events-none invisible absolute top-full left-1/2 z-40 w-56 -translate-x-1/2 pt-3">
             <ul className="overflow-hidden rounded-2xl bg-white py-1 shadow-lg ring-1 ring-blush-100">
+              <li><Link to="/produtos" className="block px-4 py-2.5 text-sm font-semibold hover:bg-blush-50" onClick={() => setCategoryMenuOpen(false)}>Todos os produtos</Link></li>
               {categoryLinks.map((category) => (
                 <li key={category.slug}>
                   <Link
@@ -374,9 +369,11 @@ function SiteHeader({ categories }: { categories: { name: string; slug: string }
           </div>
         </div>
 
-        <NavLink to="/ofertas" className="nav-link inline-flex h-5 items-center leading-none">
-          Ofertas
-        </NavLink>
+        <NavLink to="/lancamentos" className="nav-link inline-flex h-5 items-center gap-2">Novidades <Sparkles size={14} className="text-gold-700" aria-hidden /></NavLink>
+        <NavLink to="/ofertas" className="nav-link inline-flex h-5 items-center !text-magenta-700">Ofertas</NavLink>
+        <ComingSoonNav label="Cupons" />
+        <ComingSoonNav label="Moda" />
+        <NavLink to="/pagina/contato" className="nav-link inline-flex h-5 items-center">Contato</NavLink>
       </nav>
       {open ? (
         <dialog
@@ -396,7 +393,7 @@ function SiteHeader({ categories }: { categories: { name: string; slug: string }
             <nav aria-label="Loja" className="px-5 py-4">
               <div className="mb-4 grid grid-cols-2 gap-2 text-sm font-semibold">
                 <NavLink to="/lancamentos" className="flex min-h-12 items-center justify-center gap-1.5 rounded-xl bg-blush-100 text-magenta-900" onClick={() => setOpen(false)}>
-                  <Sparkles size={17} /> Lançamentos
+                  <Sparkles size={17} /> Novidades
                 </NavLink>
                 <NavLink to="/ofertas" className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-magenta-700 text-white" onClick={() => setOpen(false)}>
                   <Tag size={17} /> Ofertas
@@ -410,6 +407,11 @@ function SiteHeader({ categories }: { categories: { name: string; slug: string }
                   {category.name}<ChevronRight />
                 </NavLink>
               ))}
+              <div className="mt-3 grid gap-2 border-t border-blush-100 pt-3">
+                <ComingSoonNav label="Cupons" />
+                <ComingSoonNav label="Moda" />
+                <NavLink to="/pagina/contato" className="drawer-link" onClick={() => setOpen(false)}>Contato</NavLink>
+              </div>
             </nav>
             <nav aria-label="Área do cliente" className="mt-auto bg-blush-50 px-5 py-4">
               <NavLink to="/pedidos" className="drawer-link" onClick={() => setOpen(false)}><Package /> Meus pedidos</NavLink>
@@ -431,6 +433,14 @@ const paymentIcons = {
   credit: CreditCard,
   debit: CreditCard,
 };
+
+function ComingSoonNav({ label }: { label: string }) {
+  return (
+    <span className="inline-flex min-h-5 items-center gap-1.5 whitespace-nowrap text-sm text-gray-500">
+      {label} <span className="rounded-full bg-gray-100 px-1.5 py-0.5 text-[10px] leading-none text-gray-600">Em breve</span>
+    </span>
+  );
+}
 
 function SiteFooter({ store, onReviewConsent }: { store: StoreSettings; onReviewConsent: () => void }) {
   const footer = useRef<HTMLElement>(null);

@@ -21,7 +21,6 @@
   .search-shortcuts a:hover { background:var(--color-blush-200); }
   .store-header:not(.is-compact) .header-categories { padding-block:12px 14px; border-top:1px solid var(--color-blush-100); gap:clamp(12px,2vw,32px); }
   .header-categories .nav-link { color:var(--color-ink-900); font-size:14px; white-space:nowrap; }
-  .header-categories .nav-link:last-child { color:var(--wine); }
 }
 .boutique .hero-scene { background: radial-gradient(ellipse at 80% 30%, var(--color-magenta-500), transparent 65%),var(--wine); border-radius:20px; }
 .hero-monogram { position:absolute; right:7%; top:50%; transform:translateY(-55%); font:italic 600 clamp(180px,26vw,345px)/1 var(--font-script); color:#ffedc338; letter-spacing:-.1em; padding-right:.13em; }

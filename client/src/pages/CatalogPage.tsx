@@ -1,7 +1,7 @@
 import { SponsoredBanner } from '../components/catalog/SponsoredBanner';
 import { useQuery } from '@tanstack/react-query';
 import { readPage } from '../components/catalog/Pagination';
-import { Check, Heart, Maximize2, Share2, X } from 'lucide-react';
+import { Check, Heart, Share2, ShieldCheck, Truck, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { stockLimitMessage } from '../components/catalog/LineThumb';
@@ -177,6 +177,7 @@ export function ProductPage() {
   const [confirmation, setConfirmation] = useState(0);
   const [choices, setChoices] = useState<string[]>([]);
   const [photoIndex, setPhotoIndex] = useState(0);
+  const [photoRotationPaused, setPhotoRotationPaused] = useState(false);
   const photoDialog = useRef<HTMLDialogElement>(null);
   const product = useQuery({
     queryKey: ['product', slug],
@@ -199,8 +200,21 @@ export function ProductPage() {
     setNotice('');
     setChoices([]);
     setPhotoIndex(0);
+    setPhotoRotationPaused(false);
     setShareMessage('');
   }, [slug]);
+
+  const photoCount = item?.images.length ?? 0;
+  useEffect(() => {
+    if (photoCount < 2 || photoRotationPaused) return;
+    const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const timer = window.setInterval(() => {
+      if (!document.hidden && !motionPreference.matches) {
+        setPhotoIndex(index => (index + 1) % photoCount);
+      }
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [slug, photoCount, photoRotationPaused]);
 
   if (product.isError) {
     return <main className="store-wrap py-16">Produto não encontrado.</main>;
@@ -230,7 +244,7 @@ export function ProductPage() {
     .slice(0, 4);
   const benefits = (home.data?.data.store.benefits ?? [])
     .slice(0, 3)
-    .filter((benefit) => benefit.title !== 'Produtos originais' && benefit.title !== 'Compra segura');
+    .filter((benefit) => benefit.title !== 'Produtos originais' && benefit.title !== 'Compra segura' && benefit.title !== 'Compra garantida');
   const sponsored = home.data?.data.banners.find(banner => banner.position === 'ad-product-top');
   const stockLabel = item.availability === 'low_stock' ? 'Últimas unidades' : item.inStock ? 'Disponível' : 'Sem estoque no momento';
   const favorite = isFavorite(item.id);
@@ -289,8 +303,8 @@ export function ProductPage() {
       </div>
       <section className="product-detail-layout mt-5 grid min-w-0 items-start gap-5">
         <div className="product-gallery min-w-0">
-          <div className="relative mx-auto w-full max-w-lg overflow-hidden rounded-[28px] border border-blush-200 bg-blush-50 lg:max-w-none">
-            <div className="aspect-square">
+          <div className="product-main-photo relative mx-auto w-full min-w-0 max-w-lg overflow-hidden rounded-[28px] border border-blush-200 bg-blush-50 lg:max-w-none">
+            <div key={activePhoto?.imageUrl ?? item.id} className="product-photo-frame aspect-square">
               {activePhoto ? (
                 <BrandArt slug={category?.slug} label={item.name} imageUrl={activePhoto.imageUrl} alt={activePhoto.altText || item.name} fit="contain" />
               ) : (
@@ -298,9 +312,7 @@ export function ProductPage() {
               )}
             </div>
             {activePhoto && (
-              <button type="button" onClick={() => photoDialog.current?.showModal()} className="product-zoom" aria-label="Ampliar foto">
-                <Maximize2 size={18} aria-hidden />
-              </button>
+              <button type="button" onClick={() => { setPhotoRotationPaused(true); photoDialog.current?.showModal(); }} className="absolute inset-0 z-10 cursor-zoom-in" aria-label="Ampliar foto" />
             )}
           </div>
           {activePhoto && (
@@ -312,15 +324,15 @@ export function ProductPage() {
             </dialog>
           )}
           {photos.length > 1 || (photos.length && optionPhoto) ? (
-            <div className="mx-auto mt-3 flex max-w-md justify-center gap-2 lg:max-w-none">
+            <div className="product-thumbnails">
               {photos.map((photo, index) => (
                 <button
                   key={photo.id}
                   type="button"
                   aria-label={`Ver foto ${index + 1} de ${item.name}`}
                   aria-pressed={index === photoIndex}
-                  onClick={() => setPhotoIndex(index)}
-                  className={`aspect-square w-16 min-w-0 overflow-hidden rounded-2xl border bg-blush-50 transition hover:border-magenta-400 ${index === photoIndex ? 'border-magenta-600' : 'border-blush-200'}`}
+                  onClick={() => { setPhotoRotationPaused(true); setPhotoIndex(index); }}
+                  className={`product-thumbnail aspect-square w-16 min-w-0 overflow-hidden rounded-xl border bg-blush-50 transition hover:border-magenta-400 ${index === photoIndex ? 'border-magenta-600' : 'border-blush-200'}`}
                 >
                   <BrandArt slug={category?.slug} label={item.name} imageUrl={photo.imageUrl} alt="" fit="contain" />
                 </button>
@@ -366,6 +378,7 @@ export function ProductPage() {
                       next[i] = option.name;
                       setChoices(next);
                       const fallback = selected.findIndex((o, j) => j !== i && o?.imageUrl);
+                      setPhotoRotationPaused(true);
                       setPhotoIndex(option.imageUrl ? -1 - i : -1 - fallback);
                       setNotice('');
                     }}>
@@ -379,10 +392,13 @@ export function ProductPage() {
         </div>
         <aside className="product-purchase min-w-0 rounded-3xl border border-blush-200 bg-white p-4 sm:p-5" aria-label="Compra">
           <h2 className="text-lg font-semibold">Opções de compra</h2>
-          <p className="mt-2 text-sm font-semibold text-magenta-700">{stockLabel}</p>
           {home.data?.data.store.freeShippingMessage && (
-            <p className="mt-2 text-sm text-ink-700">{home.data.data.store.freeShippingMessage}</p>
+            <p className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2.5 text-sm font-semibold text-emerald-900">
+              <Truck size={18} className="shrink-0" aria-hidden />
+              <span>{home.data.data.store.freeShippingMessage}</span>
+            </p>
           )}
+          <p className="mt-3 text-sm font-semibold text-magenta-700">{stockLabel}</p>
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <div className="flex h-11 items-center rounded-full border border-blush-200">
               <button type="button" className="grid h-11 w-11 place-items-center text-lg text-ink-700 transition hover:bg-blush-100" aria-label="Diminuir quantidade" onClick={() => { setNotice(''); setQuantity((value) => Math.max(1, value - 1)); }}>−</button>
@@ -415,8 +431,15 @@ export function ProductPage() {
           </div>
 
           <div className="mt-3 empty:hidden lg:hidden"><SponsoredBanner compact banner={sponsored} /></div>
+          <div className="mt-2 flex items-start gap-2.5 border-t border-blush-200 pt-4">
+            <ShieldCheck size={19} className="mt-0.5 shrink-0 text-magenta-700" aria-hidden />
+            <div>
+              <Link to="/pagina/contato" className="text-link text-sm font-semibold underline-offset-4 hover:underline">Compra garantida</Link>
+              <p className="mt-1 text-xs leading-5 text-ink-700">Conte com o atendimento da Yo Beauty se houver algum problema com seu pedido.</p>
+            </div>
+          </div>
           {benefits.length > 0 ? (
-            <ul className="mt-2 space-y-2 border-t border-blush-200 pt-5">
+            <ul className="mt-3 space-y-2">
               {benefits.map((benefit) => (
                 <li key={benefit.title} className="text-sm text-ink-700">
                   <strong className="font-semibold text-magenta-700">{benefit.title}</strong>

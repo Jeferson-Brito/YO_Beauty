@@ -1,3 +1,4 @@
+import { ContactPage } from '../pages/ContactPage';
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { StoreLayout } from '../components/layout/StoreLayout';
 import { AdminLayout, AdminLoginPage } from '../pages/admin/AdminLayout';
@@ -51,6 +52,7 @@ export const router = createBrowserRouter([
       { path: '/login', element: <LoginPage /> },
       { path: '/cadastro', element: <RegisterPage /> },
       { path: '/minha-conta', element: <AccountPage /> },
+      { path: '/pagina/contato', element: <ContactPage /> },
       { path: '/pagina/:slug', element: <ContentPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
