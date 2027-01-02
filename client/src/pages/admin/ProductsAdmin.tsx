@@ -10,6 +10,7 @@ import { ApiError, apiGet, apiSend } from '../../services/api';
 import type { AdminCategory, AdminProduct, AdminProductSummary, ProductChange, ProductStatus } from '../../types/admin';
 import type { DataResponse, ListResponse } from '../../types/catalog';
 import { centsFromInput, formatBRL, reaisInput } from '../../utils/money';
+import { variantCombinations, variantKey } from '../../utils/variant-stock';
 import { Area, Check, Field, Notice, PageHeader, Panel, Select, TextInput } from './ui';
 
 const statusLabel: Record<ProductStatus, string> = {
@@ -176,6 +177,20 @@ function ProductForm({ product, photoError = '' }: { product?: AdminProduct; pho
   useToastFeedback(saved, 'success');
   const [saving, setSaving] = useState(false);
   const [media, setMedia] = useState<Media>({ photos: product?.images ?? [], groups: product?.variants ?? [] });
+  const [separateStock, setSeparateStock] = useState(!product || Boolean(product.variantStock));
+  const [variantQuantities, setVariantQuantities] = useState(() => new Map(
+    (product?.variantStock ?? []).map(row => [variantKey(row.selection), String(row.quantity)]),
+  ));
+  const [unallocated, setUnallocated] = useState(String(product?.unallocatedStock ?? 0));
+  const [stockUpdatedAt, setStockUpdatedAt] = useState(product?.updatedAt);
+  const hasOptions = media.groups.length > 0;
+  const trackVariants = hasOptions && separateStock;
+  const combinations = trackVariants ? variantCombinations(media.groups) : [];
+  const variantStock = trackVariants ? combinations.map(selection => ({
+    selection,
+    quantity: Number(variantQuantities.get(variantKey(selection)) || '0'),
+  })) : null;
+  const totalStock = variantStock?.reduce((total, row) => total + row.quantity, 0) ?? Number(draft.stock);
 
   function patch(partial: Partial<Draft>) {
     setDraft((current) => ({ ...current, ...partial }));
@@ -186,13 +201,19 @@ function ProductForm({ product, photoError = '' }: { product?: AdminProduct; pho
     setSaved('');
     const priceCents = centsFromInput(draft.price);
     const salePriceCents = draft.sale.trim() ? centsFromInput(draft.sale) : null;
-    const stockQuantity = Number(draft.stock);
+    const stockQuantity = totalStock;
     if (priceCents == null || salePriceCents === null && draft.sale.trim()) {
       setError('Informe os preços com vírgula, por exemplo 29,90.');
       return;
     }
-    if (!Number.isInteger(stockQuantity) || stockQuantity < 0) {
-      setError('O estoque precisa ser um número inteiro.');
+    if (!Number.isInteger(stockQuantity) || stockQuantity < 0 || stockQuantity > 1_000_000 ||
+      variantStock?.some(row => !Number.isInteger(row.quantity) || row.quantity < 0) ||
+      trackVariants && (!Number.isInteger(Number(unallocated)) || Number(unallocated) < 0 || Number(unallocated) > 1_000_000)) {
+      setError('Use quantidades inteiras e não negativas, com até 1.000.000 de unidades no total.');
+      return;
+    }
+    if (trackVariants && !combinations.length) {
+      setError('Preencha as opções e mantenha até 100 combinações para controlar o estoque por variação.');
       return;
     }
     if (!draft.primaryId) {
@@ -221,7 +242,7 @@ function ProductForm({ product, photoError = '' }: { product?: AdminProduct; pho
     try {
       const variants = await prepareGroups(media.groups);
       setMedia({ ...media, groups: variants });
-      const payload = { ...body, variants };
+      const payload = { ...body, variants, variantStock, stockUpdatedAt, unallocatedStock: trackVariants ? Number(unallocated) : 0 };
       const response = product
         ? await apiSend<DataResponse<AdminProduct>>(`/api/admin/products/${product.id}`, 'PATCH', payload)
         : await apiSend<DataResponse<AdminProduct>>('/api/admin/products', 'POST', payload);
@@ -238,6 +259,10 @@ function ProductForm({ product, photoError = '' }: { product?: AdminProduct; pho
       }
       const fresh = await apiGet<DataResponse<AdminProduct>>('/api/admin/products/' + product.id);
       setMedia({ photos: fresh.data.images, groups: fresh.data.variants });
+      setStockUpdatedAt(fresh.data.updatedAt);
+      setDraft(draftFrom(fresh.data));
+      setUnallocated(String(fresh.data.unallocatedStock ?? 0));
+      setVariantQuantities(new Map((fresh.data.variantStock ?? []).map(row => [variantKey(row.selection), String(row.quantity)])));
       if (photoMessage) setError(photoMessage);
       else setSaved('Produto salvo.');
       await queryClient.invalidateQueries({ queryKey: ['admin', 'product', product.id] });
@@ -274,7 +299,8 @@ function ProductForm({ product, photoError = '' }: { product?: AdminProduct; pho
             <TextInput className="mt-1" value={draft.sale} onChange={(event) => patch({ sale: event.target.value })} placeholder="Opcional" aria-label="Preço promocional" />
           </ProfileFact>
           <ProfileFact label="Estoque">
-            <TextInput value={draft.stock} onChange={(event) => patch({ stock: event.target.value })} inputMode="numeric" aria-label="Estoque" />
+            {trackVariants ? <p className="py-2 text-sm">{totalStock} disponíveis nas variações</p>
+              : <TextInput value={draft.stock} onChange={(event) => patch({ stock: event.target.value })} inputMode="numeric" aria-label="Estoque" />}
           </ProfileFact>
           <ProfileFact label="Categoria">
             <Select
@@ -303,6 +329,38 @@ function ProductForm({ product, photoError = '' }: { product?: AdminProduct; pho
       {error ? <Notice>{error}</Notice> : null}
       <Panel title="Imagens e opções">
         <ProductMedia value={media} change={setMedia} busy={saving} />
+        {hasOptions && (
+          <section className="mt-6 border-t border-blush-100 pt-5" aria-label="Estoque por variação">
+            <Check label="Controlar estoque por variação" checked={separateStock} onChange={setSeparateStock} />
+            {trackVariants ? (
+              <>
+                <p className="my-3 text-sm text-ink-500">Informe o saldo disponível de cada combinação. Zero deixa a combinação indisponível na loja.</p>
+                {!combinations.length && <p className="text-sm text-ink-700">Complete os nomes e as opções. O limite é de 100 combinações.</p>}
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {combinations.map(selection => {
+                    const key = variantKey(selection);
+                    return (
+                      <Field key={key} label={selection.map(pair => pair.join(': ')).join(' · ')}>
+                        <TextInput type="number" min={0} max={1_000_000} value={variantQuantities.get(key) ?? '0'}
+                          onChange={event => {
+                            const quantity = event.target.value;
+                            setVariantQuantities(previous => new Map(previous).set(key, quantity));
+                          }} />
+                      </Field>
+                    );
+                  })}
+                </div>
+                {Number(product?.unallocatedStock ?? 0) > 0 && (
+                  <div className="mt-4 max-w-sm">
+                    <Field label="Unidades sem variação atribuída" hint="Confira as devoluções e distribua o saldo entre as combinações antes de colocá-lo à venda.">
+                      <TextInput type="number" min={0} value={unallocated} onChange={event => setUnallocated(event.target.value)} />
+                    </Field>
+                  </div>
+                )}
+              </>
+            ) : <p className="mt-2 text-sm text-ink-500">Todas as opções compartilham o saldo geral do produto.</p>}
+          </section>
+        )}
         <button type="button" className="btn-cart mt-5 w-auto px-6" disabled={saving} onClick={() => void save()}>{saving ? 'Salvando…' : 'Salvar produto'}</button>
       </Panel>
       {saved ? <p className="text-sm text-ink-700">{saved}</p> : null}

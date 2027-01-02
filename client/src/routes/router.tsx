@@ -12,6 +12,7 @@ import { OrdersPage } from '../pages/admin/OrdersAdmin';
 import { CartPage, FavoritesPage } from '../pages/CartPage';
 import { AccountPage, LoginPage, OrdersPage as CustomerOrdersPage, RegisterPage } from '../pages/AuthPages';
 import { CheckoutPage, OrderPage } from '../pages/CheckoutPage';
+import { OrderTrackingPage } from '../pages/OrderTrackingPage';
 import { CatalogPage, CategoryPage, ProductPage, ShelfPage } from '../pages/CatalogPage';
 import { ContentPage } from '../pages/ContentPage';
 import { HomePage } from '../pages/HomePage';
@@ -48,6 +49,7 @@ export const router = createBrowserRouter([
       { path: '/checkout', element: <CheckoutPage /> },
       { path: '/pedidos', element: <CustomerOrdersPage /> },
       { path: '/pedido/:id', element: <OrderPage /> },
+      { path: '/acompanhar-pedido/:id', element: <OrderTrackingPage /> },
       { path: '/favoritos', element: <FavoritesPage /> },
       { path: '/login', element: <LoginPage /> },
       { path: '/cadastro', element: <RegisterPage /> },

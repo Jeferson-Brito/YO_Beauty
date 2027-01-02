@@ -4,11 +4,22 @@ import { DateTime } from 'luxon';
 import { prisma } from '../config/prisma';
 import { env } from '../config/env';
 import { effectivePriceCents } from '../domain/pricing';
+import { variantKey, variantStockOf } from '../domain/variant-stock';
 import { AppError } from '../lib/errors';
+import { createSessionToken, hashSessionToken } from '../lib/password';
 import { pageMeta, pageWindow } from '../schemas/catalog.schema';
 
 type Guest = { guestHash: string };
 type Viewer = Guest | { id: string; role: string };
+
+const nextStatuses: Partial<Record<OrderStatus, OrderStatus>> = {
+  CONFIRMED: 'PAID_AWAITING_PROCESSING',
+  AWAITING_PAYMENT: 'PAID_AWAITING_PROCESSING',
+  PAID_AWAITING_PROCESSING: 'PROCESSING',
+  PROCESSING: 'SHIPPED',
+  SHIPPED: 'DELIVERED',
+};
+const unpaidStatuses: OrderStatus[] = ['CONFIRMED', 'AWAITING_PAYMENT'];
 
 function canAccess(order: { userId: string | null; guestHash: string | null }, viewer: Viewer) {
   if ('guestHash' in viewer) return order.userId === null && order.guestHash === viewer.guestHash;
@@ -124,6 +135,8 @@ function toOrder(order: Prisma.OrderGetPayload<{ include: typeof orderInclude }>
     totalCents: order.totalCents,
     paymentMethod: order.paymentMethod,
     orderStatus: order.orderStatus,
+    reservationExpiresAt: order.reservationExpiresAt,
+    reservationExpiredAt: order.reservationExpiredAt,
     createdAt: order.createdAt.toISOString(),
     items: order.items.map((item) => ({
       id: item.id,
@@ -213,6 +226,42 @@ async function presentMany(orders: StoredOrder[]) {
   return orders.map((order) => attachVisuals(toOrder(order), visuals));
 }
 
+async function returnStock(tx: Prisma.TransactionClient, orderId: string) {
+  const items = await tx.orderItem.findMany({ where: { orderId }, orderBy: { productId: 'asc' } });
+  for (const item of items) {
+    if (!item.productId) continue;
+    const product = await tx.product.update({
+      where: { id: item.productId },
+      data: { stockQuantity: { increment: 0 } },
+    });
+    const stock = variantStockOf(product.variantStock);
+    const entry = stock?.find(row => variantKey(row.selection) === item.variantStockKey);
+    if (entry) entry.quantity += item.quantity;
+    await tx.product.update({
+      where: { id: product.id },
+      data: stock && !entry
+        ? { unallocatedStock: { increment: item.quantity } }
+        : { stockQuantity: { increment: item.quantity }, ...(stock ? { variantStock: stock } : {}) },
+    });
+  }
+}
+
+export async function expireOrderReservations(now = new Date()) {
+  const where = { orderStatus: 'AWAITING_PAYMENT' as const, paymentStatus: 'PENDING' as const, reservationExpiresAt: { lte: now } };
+  const due = await prisma.order.findMany({
+    where, select: { id: true }, orderBy: { reservationExpiresAt: 'asc' }, take: 100,
+  });
+  for (const { id } of due) {
+    await prisma.$transaction(async tx => {
+      const updated = await tx.order.updateMany({
+        where: { id, ...where },
+        data: { orderStatus: 'CANCELLED', paymentStatus: 'CANCELLED', reservationExpiredAt: now },
+      });
+      if (updated.count) await returnStock(tx, id);
+    });
+  }
+}
+
 export const orderService = {
   async quote(items: RequestedItem[]) {
     const requested = mergeItems(items);
@@ -223,8 +272,12 @@ export const orderService = {
     const byId = new Map(products.map((product) => [product.id, product]));
     const lines = requested.map(item => {
       const product = byId.get(item.productId);
-      const others = requested.reduce((n, row) => row !== item && row.productId === item.productId ? n + row.quantity : n, 0);
-      const line = lineOf(product ? { ...product, stockQuantity: Math.max(0, product.stockQuantity - others) } : null, item);
+      const stock = product && variantStockOf(product.variantStock);
+      const key = variantKey(item.selection ?? []);
+      const others = requested.reduce((n, row) =>
+        row !== item && row.productId === item.productId && (!stock || variantKey(row.selection ?? []) === key) ? n + row.quantity : n, 0);
+      const available = stock ? stock.find(entry => variantKey(entry.selection) === key)?.quantity ?? 0 : product?.stockQuantity ?? 0;
+      const line = lineOf(product ? { ...product, stockQuantity: Math.max(0, available - others) } : null, item);
       const selected = product && selectedProduct(product, item);
       const lineId = item.selection?.length ? JSON.stringify([item.productId, item.selection]) : item.productId;
       if (product && !selected) return { ...line, lineId, purchasable: false, lineTotalCents: 0, message: 'Opções alteradas. Remova e escolha novamente no produto.' };
@@ -266,8 +319,8 @@ export const orderService = {
     };
 
     const order = await prisma.$transaction(async (tx) => {
-      const priced: { variantImageUrl: string | null; product: Product; quantity: number; unitPriceCents: number }[] = [];
-      for (const item of requested) {
+      const priced: { variantImageUrl: string | null; variantStockKey: string | null; product: Product; quantity: number; unitPriceCents: number }[] = [];
+      for (const item of [...requested].sort((a, b) => a.productId < b.productId ? -1 : a.productId > b.productId ? 1 : 0)) {
         const reserved = await tx.product.updateMany({
           where: { id: item.productId, status: 'ACTIVE', stockQuantity: { gte: item.quantity } },
           data: { stockQuantity: { decrement: item.quantity } },
@@ -278,7 +331,17 @@ export const orderService = {
         const product = await tx.product.findUniqueOrThrow({ where: { id: item.productId } });
         const selected = selectedProduct(product, item);
         if (!selected) throw new AppError(422, 'Escolha as opções do produto novamente.', 'INVALID_VARIANT');
-        priced.push({ variantImageUrl: selected.imageUrl, product: { ...product, name: selected.name }, quantity: item.quantity, unitPriceCents: priceOf(product) });
+        const key = item.selection?.length ? variantKey(item.selection) : null;
+        const stock = variantStockOf(product.variantStock);
+        if (stock) {
+          const entry = stock.find(row => variantKey(row.selection) === key);
+          if (!entry || entry.quantity < item.quantity) {
+            throw new AppError(422, 'O estoque desta variação mudou. Atualize o carrinho e tente de novo.', 'STOCK_CHANGED');
+          }
+          entry.quantity -= item.quantity;
+          await tx.product.update({ where: { id: product.id }, data: { variantStock: stock } });
+        }
+        priced.push({ variantImageUrl: selected.imageUrl, variantStockKey: key, product: { ...product, name: selected.name }, quantity: item.quantity, unitPriceCents: priceOf(product) });
       }
 
       const subtotalCents = priced.reduce((sum, line) => sum + line.unitPriceCents * line.quantity, 0);
@@ -300,12 +363,14 @@ export const orderService = {
           discountAmountCents: 0,
           totalCents,
           paymentMethod: input.paymentMethod,
-          orderStatus: 'CONFIRMED',
+          orderStatus: 'AWAITING_PAYMENT',
+          reservationExpiresAt: new Date(Date.now() + env.ORDER_RESERVATION_MINUTES * 60_000),
           items: {
             create: priced.map((line) => ({
               productId: line.product.id,
               productNameSnapshot: line.product.name,
               variantImageUrl: line.variantImageUrl,
+              variantStockKey: line.variantStockKey,
               skuSnapshot: line.product.sku,
               unitPriceCents: line.unitPriceCents,
               quantity: line.quantity,
@@ -354,6 +419,38 @@ export const orderService = {
     return present(order);
   },
 
+  async createTrackingLink(id: string, guest: Guest) {
+    const { token, tokenHash } = createSessionToken();
+    const updated = await prisma.order.updateMany({
+      where: { id, userId: null, guestHash: guest.guestHash },
+      data: { trackingTokenHash: tokenHash },
+    });
+    if (updated.count !== 1) throw new AppError(404, 'Pedido não encontrado.', 'ORDER_NOT_FOUND');
+    return { token };
+  },
+
+  async track(id: string, token: string) {
+    const order = await prisma.order.findFirst({
+      where: { id, userId: null, trackingTokenHash: hashSessionToken(token) },
+      select: { orderNumber: true, orderStatus: true, createdAt: true, reservationExpiresAt: true, reservationExpiredAt: true },
+    });
+    if (!order) throw new AppError(404, 'Link de acompanhamento inválido.', 'ORDER_NOT_FOUND');
+    return order;
+  },
+
+  async advance(id: string, from: OrderStatus) {
+    const next = nextStatuses[from];
+    if (!next) throw new AppError(409, 'O pedido não pode avançar a partir desta situação.', 'ORDER_CHANGED');
+    const confirmingPayment = next === 'PAID_AWAITING_PROCESSING';
+    const result = await prisma.order.updateMany({
+      where: { id, orderStatus: from, ...(confirmingPayment ? {
+        OR: [{ reservationExpiresAt: null }, { reservationExpiresAt: { gt: new Date() } }],
+      } : {}) },
+      data: { orderStatus: next, ...(confirmingPayment ? { paymentStatus: 'PAID', reservationExpiresAt: null } : {}) },
+    });
+    if (result.count !== 1) throw new AppError(409, 'A situação do pedido mudou ou a reserva expirou. Atualize a lista.', 'ORDER_CHANGED');
+  },
+
   async listAdmin(query: { page: number; pageSize: number; q?: string; status: string; startDate?: string; endDate?: string }) {
     const window = pageWindow(query.page, query.pageSize);
     const start = query.startDate ? DateTime.fromISO(query.startDate, { zone: env.STORE_TIMEZONE }).startOf('day') : null;
@@ -361,7 +458,9 @@ export const orderService = {
     if (start && !start.isValid || end && !end.isValid) throw new AppError(400, 'Informe datas válidas.', 'INVALID_ORDER_DATES');
     if (start && end && start.toMillis() > end.minus({ days: 1 }).toMillis()) throw new AppError(400, 'A data final precisa ser igual ou posterior à inicial.', 'INVALID_ORDER_DATES');
     const where: Prisma.OrderWhereInput = {
-      ...(query.status !== 'ALL' ? { orderStatus: query.status as OrderStatus } : {}),
+      ...(query.status !== 'ALL' ? {
+        orderStatus: query.status === 'AWAITING_PAYMENT' ? { in: unpaidStatuses } : query.status as OrderStatus,
+      } : {}),
       ...(start || end ? { createdAt: { ...(start ? { gte: start.toUTC().toJSDate() } : {}), ...(end ? { lt: end.toUTC().toJSDate() } : {}) } } : {}),
       ...(query.q ? {
         OR: [
@@ -386,7 +485,7 @@ export const orderService = {
   },
 
   async cancel(id: string, actor: Viewer) {
-    const existing = await prisma.order.findUnique({ where: { id }, include: { items: true } });
+    const existing = await prisma.order.findUnique({ where: { id } });
     if (!existing || !canAccess(existing, actor)) throw new AppError(404, 'Pedido não encontrado.', 'ORDER_NOT_FOUND');
     if (existing.orderStatus === 'CANCELLED') {
       throw new AppError(409, 'Este pedido já está cancelado.', 'ORDER_CANCELLED');
@@ -395,19 +494,13 @@ export const orderService = {
     const updated = await prisma.$transaction(async (tx) => {
       // Apenas uma transação pode assumir o cancelamento e devolver o estoque.
       const claimed = await tx.order.updateMany({
-        where: { id, orderStatus: { not: 'CANCELLED' } },
+        where: { id, orderStatus: 'role' in actor && actor.role === 'ADMIN' ? { not: 'CANCELLED' } : { in: unpaidStatuses } },
         data: { orderStatus: 'CANCELLED' },
       });
       if (claimed.count !== 1) {
-        throw new AppError(409, 'O pedido já foi cancelado.', 'ORDER_CHANGED');
+        throw new AppError(409, 'O pedido já foi cancelado ou o pagamento já foi registrado.', 'ORDER_CHANGED');
       }
-      for (const item of existing.items) {
-        if (!item.productId) continue;
-        await tx.product.updateMany({
-          where: { id: item.productId },
-          data: { stockQuantity: { increment: item.quantity } },
-        });
-      }
+      await returnStock(tx, id);
       return tx.order.update({
         where: { id },
         data: { orderStatus: 'CANCELLED' },

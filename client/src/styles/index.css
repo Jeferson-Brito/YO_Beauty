@@ -326,8 +326,6 @@
   .page-enter { animation: page-enter .18s ease both; }
   .menu-enter { animation: menu-enter .25s ease both; }
   @media (max-width: 639px) {
-    .benefits-strip { display: flex; overflow-x: auto; justify-content: flex-start; gap: 28px; scroll-snap-type: x mandatory; }
-    .benefits-strip > div { flex: 0 0 230px; justify-content: flex-start; scroll-snap-align: start; }
     .hero-shade { background: linear-gradient(90deg, color-mix(in srgb, var(--color-ink-900) 96%, transparent), color-mix(in srgb, var(--color-magenta-900) 80%, transparent) 52%, color-mix(in srgb, var(--color-magenta-900) 22%, transparent)); }
     .store-wrap { width: min(1180px, calc(100% - 1.5rem)); }
   }

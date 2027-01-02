@@ -25,6 +25,8 @@ export type AdminImage = {
 
 export type AdminProduct = {
   variants: import('./catalog').Variant[];
+  variantStock?: import('./catalog').VariantStockEntry[] | null;
+  unallocatedStock?: number;
   id: string;
   name: string;
   slug: string;

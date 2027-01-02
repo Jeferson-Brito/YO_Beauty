@@ -79,7 +79,7 @@ export function orderWhatsappText(order: OrderMessage, freeShippingThresholdCent
     '',
     '*Pagamento*',
     `Forma escolhida: ${method}`,
-    'Pedido confirmado no site.',
+    'Pedido recebido pelo site.',
   ]
     .filter((line, index, list) => line !== '' || list[index - 1] !== '')
     .join('\n')

@@ -119,6 +119,8 @@ model Category {
 
 model Product {
   variants Json @default("[]")
+  variantStock Json?
+  unallocatedStock Int @default(0)
   id                  String        @id @default(cuid())
   name                String
   slug                String        @unique
@@ -328,6 +330,9 @@ model Order {
   orderNumber             String        @unique
   userId                  String?
   guestHash               String?
+  trackingTokenHash       String?
+  reservationExpiresAt    DateTime?
+  reservationExpiredAt    DateTime?
   customerName            String
   customerEmail           String
   customerPhone           String        @default("")
@@ -352,6 +357,7 @@ model Order {
   @@index([orderStatus, createdAt])
   @@index([userId, createdAt])
   @@index([guestHash, createdAt])
+  @@index([orderStatus, reservationExpiresAt])
 }
 
 model OrderItem {
@@ -360,6 +366,7 @@ model OrderItem {
   productId           String?
   productNameSnapshot String
   variantImageUrl     String?
+  variantStockKey     String?
   skuSnapshot         String
   unitPriceCents      Int
   quantity            Int

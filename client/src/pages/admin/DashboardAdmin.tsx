@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { ApiError, apiGet } from '../../services/api';
 import { formatBRL } from '../../utils/money';
+import { orderQueues } from '../../utils/order-status';
 import { Notice, Panel, PageHeader } from './ui';
 
 type Metric = { revenueCents: number; change: number | null };
@@ -107,6 +108,11 @@ export function DashboardPage() {
   return (
     <div className="space-y-4">
       <PageHeader title="Visão geral" hint="Um olhar sobre seus pedidos, clientes e os resultados da loja." action={<Link to="/admin/produtos/novo" className="btn-cart w-auto gap-2 px-5"><Package size={15} /> Novo produto</Link>} />
+      <nav aria-label="Filas de pedidos" className="mb-5 grid grid-cols-2 gap-2 lg:grid-cols-4">
+        {orderQueues.map(queue => (
+          <Link key={queue.status} to={`/admin/pedidos?status=${queue.status}`} className="admin-secondary-button min-h-11 justify-center text-center">{queue.label}</Link>
+        ))}
+      </nav>
       <div className="admin-filter-bar flex flex-wrap items-end justify-between gap-4">
         <div className="flex items-center gap-3"><span className="admin-icon-tile"><CalendarDays size={19} /></span><div><p className="text-sm font-semibold">Seus resultados</p><p className="mt-1 text-xs text-ink-500">Escolha o período que deseja acompanhar</p></div></div>
         <div className="flex flex-wrap items-end gap-2">

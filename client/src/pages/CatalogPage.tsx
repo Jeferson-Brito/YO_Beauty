@@ -254,15 +254,27 @@ export function ProductPage() {
     .slice(0, 3)
     .filter((benefit) => benefit.title !== 'Produtos originais' && benefit.title !== 'Compra segura' && benefit.title !== 'Compra garantida');
   const sponsored = home.data?.data.banners.find(banner => banner.position === 'ad-product-top');
-  const stockLabel = item.availability === 'low_stock' ? 'Últimas unidades' : item.inStock ? 'Disponível' : 'Sem estoque no momento';
+  const selection = groups.map<[string, string]>((group, i) => [group.name, choices[i] ?? '']);
+  const selectedStock = item.variantStock && !missing
+    ? item.variantStock.find(entry => entry.selection.every(([name, value]) =>
+        selection.some(([group, choice]) => name === group && value === choice)))?.quantity ?? 0
+    : null;
+  const availableQuantity = selectedStock ?? item.availableQuantity;
+  const soldOut = !item.inStock || selectedStock === 0;
+  const stockLabel = soldOut ? 'Sem estoque no momento' : selectedStock !== null
+    ? `${selectedStock} ${selectedStock === 1 ? 'unidade disponível' : 'unidades disponíveis'}`
+    : item.availability === 'low_stock' ? 'Últimas unidades' : 'Disponível';
   const favorite = isFavorite(item.id);
-  const inCart = cart.reduce((n, line) => (line.productId ?? line.id) === item.id ? n + line.quantity : n, 0);
-  const room = Math.max(0, item.availableQuantity - inCart);
+  const inCart = cart.reduce((n, line) => (line.productId ?? line.id) === item.id &&
+    (selectedStock === null || line.selection?.every(([name, value]) =>
+      selection.some(([group, choice]) => name === group && value === choice)) && line.selection.length === selection.length)
+    ? n + line.quantity : n, 0);
+  const room = Math.max(0, availableQuantity - inCart);
 
   function increase() {
     if (!item) return;
     if (room === 0 || quantity >= room) {
-      const message = stockLimitMessage(item.availableQuantity);
+      const message = stockLimitMessage(availableQuantity);
       setNotice(message);
       notify(message, 'warning');
       return;
@@ -272,20 +284,19 @@ export function ProductPage() {
   }
 
   function add(goToCheckout = false) {
-    if (product.isPlaceholderData || !item?.inStock) return;
+    if (!item || product.isPlaceholderData || soldOut) return;
     if (missing) {
       setShowOptionErrors(true);
       notify('Selecione as opções destacadas para continuar.', 'warning');
       requestAnimationFrame(() => document.getElementById('product-option-' + groups.indexOf(missing))?.focus());
       return;
     }
-    if (inCart + quantity > item.availableQuantity) {
-      const message = stockLimitMessage(item.availableQuantity);
+    if (inCart + quantity > availableQuantity) {
+      const message = stockLimitMessage(availableQuantity);
       setNotice(message);
       notify(message, 'warning');
       return;
     }
-    const selection = groups.map<[string, string]>((group, i) => [group.name, choices[i]]);
     const suffix = selection.map(pair => pair.join(': ')).join(' · ');
     if (!addToCart({ ...item, name: suffix ? item.name + ' — ' + suffix : item.name,
       coverImageUrl: optionPhoto ?? item.coverImageUrl }, quantity, selection)) return;
@@ -302,17 +313,17 @@ export function ProductPage() {
   return (
     <main className="store-wrap py-8 sm:py-10">
       <div className="flex min-w-0 items-center justify-between gap-4">
-      <nav className="flex min-w-0 items-center gap-2 overflow-hidden text-xs tracking-[0.08em] text-ink-500 uppercase" aria-label="Caminho">
-        <Link to="/" className="shrink-0 hover:text-magenta-600">Início</Link>
-        <span aria-hidden="true">/</span>
-        {category ? (
-          <>
-            <Link to={`/categoria/${category.slug}`} className="shrink-0 hover:text-magenta-600">{category.name}</Link>
-            <span aria-hidden="true">/</span>
-          </>
-        ) : null}
-        <span className="min-w-0 truncate text-ink-700">{item.name}</span>
-      </nav>
+        <nav className="flex min-w-0 items-center gap-1.5 text-xs font-normal text-ink-500" aria-label="Caminho">
+          <Link to="/" className="shrink-0 hover:underline">Início</Link>
+          <span aria-hidden="true" className="opacity-60">/</span>
+          {category && (
+            <>
+              <Link to={`/categoria/${category.slug}`} className="min-w-0 truncate hover:underline">{category.name}</Link>
+              <span aria-hidden="true" className="opacity-60">/</span>
+            </>
+          )}
+          <span className="min-w-0 truncate" aria-current="page">{item.name}</span>
+        </nav>
 
         <div className="hidden w-full max-w-sm shrink-0 empty:hidden lg:block">
           <SponsoredBanner compact banner={sponsored} />
@@ -399,6 +410,7 @@ export function ProductPage() {
                       const next = [...choices];
                       next[i] = option.name;
                       setChoices(next);
+                      setQuantity(1);
                       const fallback = selected.findIndex((o, j) => j !== i && o?.imageUrl);
                       setPhotoRotationPaused(true);
                       setPhotoIndex(option.imageUrl ? -1 - i : -1 - fallback);
@@ -419,8 +431,8 @@ export function ProductPage() {
             </fieldset>
           ))}
           {hasVariants && (
-            <button type="button" className="btn-cart mt-4 min-h-11 min-[720px]:hidden" disabled={product.isPlaceholderData || !item.inStock} onClick={() => add(true)}>
-            {!item.inStock ? 'Sem estoque' : 'Comprar agora'}
+            <button type="button" className="btn-cart mt-4 min-h-11 min-[720px]:hidden" disabled={product.isPlaceholderData || soldOut} onClick={() => add(true)}>
+            {soldOut ? 'Sem estoque' : 'Comprar agora'}
           </button>
           )}
         </div>
@@ -450,13 +462,13 @@ export function ProductPage() {
             </button>
           </div>
           <div className="mt-4 grid gap-2">
-            <button type="button" className={`btn-cart min-h-11 ${hasVariants ? 'max-[719px]:hidden' : ''}`} disabled={product.isPlaceholderData || !item.inStock} onClick={() => add(true)}>
+            <button type="button" className={`btn-cart min-h-11 ${hasVariants ? 'max-[719px]:hidden' : ''}`} disabled={product.isPlaceholderData || soldOut} onClick={() => add(true)}>
               Comprar agora
             </button>
-            <button type="button" className="btn-cart cart-feedback-button product-cart-secondary min-h-11 w-full" disabled={product.isPlaceholderData || !item.inStock} onClick={() => add()}>
+            <button type="button" className="btn-cart cart-feedback-button product-cart-secondary min-h-11 w-full" disabled={product.isPlaceholderData || soldOut} onClick={() => add()}>
               {notice === 'Adicionado ao carrinho' && <span key={'ring-' + confirmation} className="cart-feedback-ring" aria-hidden />}
               {notice === 'Adicionado ao carrinho' && <Check key={confirmation} className="cart-confirmation mr-2 shrink-0" size={18} aria-hidden />}
-              {!item.inStock ? 'Sem estoque' : 'Adicionar ao carrinho'}
+              {soldOut ? 'Sem estoque' : 'Adicionar ao carrinho'}
             </button>
           </div>
           <div className="mt-3 flex min-h-6 flex-wrap items-center gap-x-4 text-sm text-magenta-700">

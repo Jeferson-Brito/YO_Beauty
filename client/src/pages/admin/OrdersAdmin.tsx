@@ -1,9 +1,10 @@
-import { useToastFeedback } from '../../components/feedback/Toast';
-import { orderStatusLabel } from '../../utils/order-status';
+import { notify, useToastFeedback } from '../../components/feedback/Toast';
+import { orderNextAction, orderQueues, orderStatusLabel, reservationDeadline } from '../../utils/order-status';
 import { ChevronDown, ClipboardList, Search } from 'lucide-react';
 import { Pagination } from '../../components/catalog/Pagination';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { ApiError, apiGet, apiSend } from '../../services/api';
 import type { DataResponse, ListResponse } from '../../types/catalog';
 import { formatBRL } from '../../utils/money';
@@ -24,6 +25,8 @@ type AdminOrder = {
   discountAmountCents?: number;
   paymentMethod: string;
   orderStatus: string;
+  reservationExpiresAt?: string | null;
+  reservationExpiredAt?: string | null;
   createdAt: string;
   address: { street?: string; number?: string; complement?: string; neighborhood?: string; city?: string; state?: string; postalCode?: string };
   items: { id: string; name: string; sku: string; quantity: number; lineTotalCents: number; imageUrl?: string | null; categorySlug?: string; slug?: string }[];
@@ -37,10 +40,13 @@ export function OrdersPage() {
   useToastFeedback(error, 'warning');
   const [searchInput, setSearchInput] = useState('');
   const [query, setQuery] = useState('');
-  const [status, setStatus] = useState('ALL');
+  const [params, setParams] = useSearchParams();
+  const requestedStatus = params.get('status') ?? '';
+  const status = Object.hasOwn(orderStatusLabel, requestedStatus) ? requestedStatus : 'ALL';
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [cancelling, setCancelling] = useState<string | null>(null);
+  const [advancing, setAdvancing] = useState(false);
   const orders = useQuery({
     queryKey: ['admin', 'orders', page, query, status, startDate, endDate],
     queryFn: () => apiGet<ListResponse<AdminOrder>>(`/api/admin/orders?page=${page}&status=${status}&q=${encodeURIComponent(query)}${startDate ? `&startDate=${startDate}` : ''}${endDate ? `&endDate=${endDate}` : ''}`),
@@ -73,9 +79,38 @@ export function OrdersPage() {
   const order = detail.data?.data;
   const list = orders.data?.data ?? [];
 
+  function filterStatus(next: string) {
+    setParams(next === 'ALL' ? {} : { status: next });
+    setPage(1);
+    setSelected(null);
+  }
+
+  async function advance(target: AdminOrder) {
+    setAdvancing(true);
+    try {
+      await apiSend(`/api/admin/orders/${target.id}/status`, 'PATCH', { from: target.orderStatus });
+      notify('Situação do pedido atualizada.');
+    } catch (caught) {
+      notify(caught instanceof ApiError ? caught.message : 'Não foi possível atualizar o pedido.', 'warning');
+    } finally {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['admin', 'order', target.id] }),
+        queryClient.invalidateQueries({ queryKey: ['admin', 'orders'] }),
+        queryClient.invalidateQueries({ queryKey: ['admin', 'dashboard'] }),
+      ]);
+      setAdvancing(false);
+    }
+  }
+
   return (
     <div>
       <PageHeader title="Pedidos" hint="Acompanhe os pedidos, confira os detalhes e organize o atendimento." />
+      <div className="mb-5 grid grid-cols-2 gap-2 lg:grid-cols-4" role="group" aria-label="Filas de trabalho">
+        {orderQueues.map(queue => (
+          <button type="button" key={queue.status} className={`min-h-11 rounded-xl border px-3 py-2 text-sm ${status === queue.status ? 'border-magenta-400 bg-blush-100 text-magenta-700' : 'border-blush-200 bg-white hover:bg-blush-50'}`}
+            aria-pressed={status === queue.status} onClick={() => filterStatus(status === queue.status ? 'ALL' : queue.status)}>{queue.label}</button>
+        ))}
+      </div>
       <form className="admin-panel mb-5 flex flex-col gap-3 rounded-2xl border border-blush-200 bg-white p-4 sm:flex-row sm:flex-wrap lg:flex-nowrap" onSubmit={(event) => { event.preventDefault(); setQuery(searchInput.trim()); setPage(1); }}>
         <label className="relative min-w-0 flex-1">
           <span className="sr-only">Buscar pedido, cliente, telefone ou e-mail</span>
@@ -84,7 +119,7 @@ export function OrdersPage() {
         </label>
         <label className="sm:w-56">
           <span className="sr-only">Filtrar por situação</span>
-          <select className="field rounded-2xl bg-white" value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}>
+          <select className="field rounded-2xl bg-white" value={status} onChange={(event) => filterStatus(event.target.value)}>
             <option value="ALL">Todas as situações</option>
             {Object.entries(orderStatusLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
@@ -106,7 +141,7 @@ export function OrdersPage() {
                 </span>
                 <span className="flex items-center gap-3">
                   <span className="font-semibold text-price">{formatBRL(item.totalCents)}</span>
-                  <StatusChip status={item.orderStatus} label={orderStatusLabel[item.orderStatus] ?? item.orderStatus} /><ChevronDown size={16} className={`text-ink-500 transition-transform ${open ? 'rotate-180' : ''}`} />
+                  <StatusChip status={item.orderStatus} label={item.reservationExpiredAt ? 'Reserva expirada' : orderStatusLabel[item.orderStatus] ?? item.orderStatus} /><ChevronDown size={16} className={`text-ink-500 transition-transform ${open ? 'rotate-180' : ''}`} />
                 </span>
               </button>
               {open ? (
@@ -140,6 +175,14 @@ export function OrdersPage() {
                         </p>
                         <p className="mt-3 text-ink-500">Pagamento: {paymentMethodLabel(order.paymentMethod) || 'ainda não informado'}</p>
                         <p className="text-ink-500">Situação: {orderStatusLabel[order.orderStatus] ?? order.orderStatus}</p>
+                        {order.reservationExpiredAt ? <p className="mt-1 text-sm text-ink-700">Reserva expirada em {reservationDeadline(order.reservationExpiredAt)}. Estoque liberado.</p>
+                          : order.reservationExpiresAt && order.orderStatus === 'AWAITING_PAYMENT' ?
+                            <p className="mt-1 text-sm text-ink-700">Reserva até {reservationDeadline(order.reservationExpiresAt)}</p> : null}
+                        {orderNextAction[order.orderStatus] && (
+                          <button type="button" className="btn-cart mt-4" disabled={advancing || cancelling === order.id} onClick={() => void advance(order)}>
+                            {advancing ? 'Atualizando…' : orderNextAction[order.orderStatus]}
+                          </button>
+                        )}
                         <button
                           type="button"
                           className="btn-cart mt-4"
@@ -152,7 +195,7 @@ export function OrdersPage() {
                         </button>
                         <p className="mt-2 text-xs text-ink-500">Na janela do Windows, escolha a MobilePrinter MPT-2. O papel é de 58 mm.</p>
                         {order.orderStatus !== 'CANCELLED' ? (
-                          <button type="button" className="mt-4 text-sm text-magenta-700 disabled:opacity-60" disabled={cancelling === order.id} onClick={() => void cancel(order.id)}>
+                          <button type="button" className="mt-4 text-sm text-magenta-700 disabled:opacity-60" disabled={advancing || cancelling === order.id} onClick={() => void cancel(order.id)}>
                             {cancelling === order.id ? 'Cancelando…' : 'Cancelar e devolver o estoque'}
                           </button>
                         ) : null}

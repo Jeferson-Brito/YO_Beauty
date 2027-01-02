@@ -1,6 +1,6 @@
 import { Router, type RequestHandler } from 'express';
 import { env } from '../config/env';
-import { cancelMyOrder, getMyOrder, listMyOrders, placeOrder, quoteCart } from '../controllers/order.controller';
+import { cancelMyOrder, createOrderTrackingLink, getMyOrder, listMyOrders, placeOrder, quoteCart, trackOrder } from '../controllers/order.controller';
 import { optionalAuth } from '../middlewares/auth';
 import { orderRateLimit } from '../middlewares/rate-limit';
 
@@ -17,5 +17,7 @@ orderRoutes.use('/orders', (_req, res, next) => {
 orderRoutes.post('/orders', limitOrder, optionalAuth, placeOrder);
 orderRoutes.get('/orders', optionalAuth, listMyOrders);
 orderRoutes.get('/orders/:id', optionalAuth, getMyOrder);
+orderRoutes.post('/orders/:id/tracking-link', createOrderTrackingLink);
+orderRoutes.post('/orders/:id/track', trackOrder);
 
 orderRoutes.post('/orders/:id/cancel', limitOrder, optionalAuth, cancelMyOrder);

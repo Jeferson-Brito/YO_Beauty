@@ -13,6 +13,7 @@ const envSchema = z.object({
   STORE_TIMEZONE: z.string().min(1).default('America/Recife'),
   SESSION_DAYS: z.coerce.number().int().positive().max(60).default(7),
   GOOGLE_CLIENT_ID: z.string().trim().optional().default(''),
+  ORDER_RESERVATION_MINUTES: z.coerce.number().int().positive().max(10080).default(1440),
 });
 
 const parsed = envSchema.safeParse(process.env);

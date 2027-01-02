@@ -50,3 +50,9 @@ export const orderListSchema = z.object({
     .optional()
     .transform((value) => (value ? value : undefined)),
 });
+
+export const orderAdvanceSchema = z.object({
+  from: z.enum(['CONFIRMED', 'AWAITING_PAYMENT', 'PAID_AWAITING_PROCESSING', 'PROCESSING', 'SHIPPED']),
+});
+
+export const orderTrackingSchema = z.object({ token: z.string().regex(/^[a-f0-9]{64}$/) });

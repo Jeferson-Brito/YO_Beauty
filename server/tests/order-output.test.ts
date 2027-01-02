@@ -6,7 +6,7 @@ describe('forma escolhida nos comprovantes', () => {
   it.each([['pix', 'PIX'], ['cash', 'Dinheiro'], ['credit', 'Crédito'], ['debit', 'Débito']])('mantém %s no WhatsApp e na impressão sem exigir confirmação de pagamento', (paymentMethod, label) => {
     const order = {
       orderNumber: 'TESTE-001', customerName: 'Cliente teste', customerEmail: 'teste@example.local', customerPhone: '',
-      createdAt: '2026-11-07T12:00:00.000Z', address: {}, orderStatus: 'CONFIRMED', paymentMethod,
+      createdAt: '2026-11-07T12:00:00.000Z', address: {}, orderStatus: 'AWAITING_PAYMENT', paymentMethod,
       subtotalCents: 1000, shippingCostCents: 0, totalCents: 1000,
       items: [{ id: 'item', name: 'Produto teste', quantity: 1, unitPriceCents: 1000, lineTotalCents: 1000 }],
     };
@@ -14,9 +14,8 @@ describe('forma escolhida nos comprovantes', () => {
     let html = '';
     writeReceipt({ open() {}, write(value: string) { html = value; }, close() {} } as unknown as Document, order);
     expect(text).toContain(`Forma escolhida: ${label}`);
-    expect(text).toContain('Pedido confirmado');
+    expect(text).toContain('Pedido recebido');
     expect(html).toContain(`<strong>${label}</strong>`);
-    expect(html).toContain('Confirmado');
-    expect(`${text}${html}`).not.toMatch(/Aguardando pagamento|A combinar|aguarda a confirmação/);
+    expect(html).toContain('Aguardando pagamento');
   });
 });

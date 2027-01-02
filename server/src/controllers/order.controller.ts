@@ -4,7 +4,7 @@ import { env } from '../config/env';
 import type { Request, Response } from 'express';
 import { asyncHandler } from '../lib/async-handler';
 import { AppError } from '../lib/errors';
-import { checkoutSchema, orderListSchema, quoteSchema } from '../schemas/order.schema';
+import { checkoutSchema, orderAdvanceSchema, orderListSchema, orderTrackingSchema, quoteSchema } from '../schemas/order.schema';
 import { idSchema } from '../schemas/admin.schema';
 import { orderService } from '../services/order.service';
 
@@ -45,6 +45,26 @@ export const listMyOrders = asyncHandler(async (req: Request, res: Response) => 
 export const getMyOrder = asyncHandler(async (req: Request, res: Response) => {
   const params = idSchema.parse(req.params);
   res.json({ data: await orderService.getForUser(params.id, viewer(req)) });
+});
+
+export const createOrderTrackingLink = asyncHandler(async (req: Request, res: Response) => {
+  const { id } = idSchema.parse(req.params);
+  const token = guestOrderToken(req);
+  if (!token) throw new AppError(404, 'Pedido não encontrado.', 'ORDER_NOT_FOUND');
+  res.json({ data: await orderService.createTrackingLink(id, guestOrderOwner(token)) });
+});
+
+export const trackOrder = asyncHandler(async (req: Request, res: Response) => {
+  const { id } = idSchema.parse(req.params);
+  const { token } = orderTrackingSchema.parse(req.body);
+  res.json({ data: await orderService.track(id, token) });
+});
+
+export const advanceAdminOrder = asyncHandler(async (req: Request, res: Response) => {
+  const { id } = idSchema.parse(req.params);
+  const { from } = orderAdvanceSchema.parse(req.body);
+  await orderService.advance(id, from);
+  res.json({ data: { id } });
 });
 
 export const listAdminOrders = asyncHandler(async (req: Request, res: Response) => {

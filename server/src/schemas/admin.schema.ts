@@ -46,6 +46,12 @@ export const variantsSchema = z.array(z.object({
 export const productWriteSchema = z
   .object({
     variants: variantsSchema.optional(),
+    variantStock: z.array(z.object({
+      selection: z.array(z.tuple([label, label])).min(1).max(8),
+      quantity: z.number().int().min(0).max(1_000_000),
+    })).max(100).nullable().optional(),
+    stockUpdatedAt: z.string().datetime().optional(),
+    unallocatedStock: z.number().int().min(0).max(1_000_000).optional(),
     name: z.string().trim().min(2).max(120),
     slug: z.string().trim().max(80).optional(),
     description: z.string().trim().min(1).max(5000),

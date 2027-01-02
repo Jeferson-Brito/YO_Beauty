@@ -54,6 +54,8 @@ export type CategoryCard = {
 };
 
 export type Variant = { name: string; options: { name: string; imageUrl: string | null }[] };
+export type VariantSelection = [string, string][];
+export type VariantStockEntry = { selection: VariantSelection; quantity: number };
 export type ProductCard = {
   reviewSummary: ReviewSummary;
   variants: Variant[];
@@ -76,6 +78,7 @@ export type ProductCard = {
 export type ProductDetail = ProductCard & {
   description: string;
   availableQuantity: number;
+  variantStock?: VariantStockEntry[] | null;
   images: { id: string; imageUrl: string; altText: string; sortOrder: number }[];
 };
 

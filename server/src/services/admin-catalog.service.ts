@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import type { Prisma, Product, ProductImage, ProductStatus } from '@prisma/client';
 import { prisma } from '../config/prisma';
 import { effectivePriceCents } from '../domain/pricing';
+import { productStockData, variantStockOf, type VariantStockEntry } from '../domain/variant-stock';
 import { AppError } from '../lib/errors';
 import { pageMeta, pageWindow } from '../schemas/catalog.schema';
 import { databaseStorage } from '../storage/database-storage';
@@ -46,6 +47,8 @@ function toProduct(product: ProductRecord) {
   return {
     id: product.id,
     variants: product.variants,
+    variantStock: variantStockOf(product.variantStock),
+    unallocatedStock: product.unallocatedStock,
     name: product.name,
     slug: product.slug,
     description: product.description,
@@ -146,7 +149,8 @@ function changeNotes(before: Product, after: Product, categoriesChanged: boolean
   if (JSON.stringify(before.variants) !== JSON.stringify(after.variants)) notes.push('variações');
   if (before.name !== after.name) notes.push('nome');
   if (before.priceCents !== after.priceCents || before.salePriceCents !== after.salePriceCents) notes.push('preço');
-  if (before.stockQuantity !== after.stockQuantity) notes.push('estoque');
+  if (before.stockQuantity !== after.stockQuantity || JSON.stringify(before.variantStock) !== JSON.stringify(after.variantStock) ||
+    before.unallocatedStock !== after.unallocatedStock) notes.push('estoque');
   if (before.status !== after.status) notes.push('status');
   if (before.sku !== after.sku) notes.push('SKU');
   if (before.description !== after.description || before.shortDescription !== after.shortDescription) notes.push('descrição');
@@ -235,6 +239,7 @@ export const adminCatalogService = {
       featured: boolean;
       isNewArrival: boolean;
       variants?: Prisma.InputJsonValue;
+      variantStock?: VariantStockEntry[] | null;
       categories: { categoryId: string; isPrimary: boolean }[];
     },
     actorId: string,
@@ -247,7 +252,9 @@ export const adminCatalogService = {
       return Boolean(found);
     });
     const created = await prisma.$transaction(async (tx) => {
-      const product = await tx.product.create({ data: productData({ ...input, sku, slug }) });
+      const product = await tx.product.create({
+        data: { ...productData({ ...input, sku, slug }), ...productStockData(input.variantStock, input.variants, input.stockQuantity) },
+      });
       await tx.productCategory.createMany({
         data: input.categories.map((item) => ({
           productId: product.id,
@@ -283,6 +290,9 @@ export const adminCatalogService = {
       featured: boolean;
       isNewArrival: boolean;
       variants?: Prisma.InputJsonValue;
+      variantStock?: VariantStockEntry[] | null;
+      stockUpdatedAt?: string;
+      unallocatedStock?: number;
       categories: { categoryId: string; isPrimary: boolean }[];
     },
     actorId: string,
@@ -307,10 +317,17 @@ export const adminCatalogService = {
       .join(',');
 
     await prisma.$transaction(async (tx) => {
-      const updated = await tx.product.update({
-        where: { id },
-        data: productData({ ...input, sku, slug }),
+      const stock = input.variantStock === undefined ? variantStockOf(current.variantStock) : input.variantStock;
+      const changed = await tx.product.updateMany({
+        where: { id, updatedAt: input.stockUpdatedAt ? new Date(input.stockUpdatedAt) : current.updatedAt },
+        data: {
+          ...productData({ ...input, sku, slug }),
+          ...productStockData(stock, input.variants ?? current.variants, input.stockQuantity),
+          unallocatedStock: stock ? input.unallocatedStock ?? current.unallocatedStock : 0,
+        },
       });
+      if (!changed.count) throw new AppError(409, 'O produto foi atualizado. Recarregue os saldos antes de salvar.', 'PRODUCT_CHANGED');
+      const updated = await tx.product.findUniqueOrThrow({ where: { id } });
       await tx.productCategory.deleteMany({ where: { productId: id } });
       await tx.productCategory.createMany({
         data: input.categories.map((item) => ({

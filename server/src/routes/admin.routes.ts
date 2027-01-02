@@ -38,7 +38,7 @@ import {
 import { requireAdmin, requireAuth } from '../middlewares/auth';
 import { uploadImage } from '../middlewares/upload';
 import { exportDashboard, getDashboard } from '../controllers/dashboard.controller';
-import { cancelAdminOrder, getAdminOrder, listAdminOrders } from '../controllers/order.controller';
+import { advanceAdminOrder, cancelAdminOrder, getAdminOrder, listAdminOrders } from '../controllers/order.controller';
 
 export const adminRoutes = Router();
 
@@ -87,6 +87,7 @@ adminRoutes.get('/dashboard.csv', exportDashboard);
 adminRoutes.get('/dashboard', getDashboard);
 adminRoutes.get('/orders', listAdminOrders);
 adminRoutes.get('/orders/:id', getAdminOrder);
+adminRoutes.patch('/orders/:id/status', advanceAdminOrder);
 adminRoutes.post('/orders/:id/cancel', cancelAdminOrder);
 
 adminRoutes.get('/settings', getSettings);

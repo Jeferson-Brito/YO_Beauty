@@ -1,5 +1,6 @@
 import { useToastFeedback, notify } from '../components/feedback/Toast';
-import { orderStatusLabel } from '../utils/order-status';
+import { isOrderAwaitingPayment, orderStatusLabel, reservationDeadline } from '../utils/order-status';
+import { OrderProgress } from '../components/orders/OrderProgress';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -35,6 +36,8 @@ type StoreOrder = {
   totalCents: number;
   paymentMethod: string;
   orderStatus: string;
+  reservationExpiresAt?: string | null;
+  reservationExpiredAt?: string | null;
   createdAt: string;
   items: {
     id: string;
@@ -288,6 +291,8 @@ export function OrderPage() {
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [cancelError, setCancelError] = useState('');
+  const [trackingLink, setTrackingLink] = useState('');
+  const [creatingLink, setCreatingLink] = useState(false);
   useToastFeedback(cancelError, 'warning');
   const home = useHome();
   const order = useQuery({
@@ -295,6 +300,7 @@ export function OrderPage() {
     gcTime: 0,
     enabled: !authLoading && Boolean(id),
     queryFn: () => apiGet<DataResponse<StoreOrder>>(`/api/orders/${id}`),
+    refetchInterval: query => query.state.data?.data.orderStatus === 'AWAITING_PAYMENT' ? 15_000 : false,
   });
   const data = order.data?.data;
   if (authLoading || order.isLoading) return <main className="store-wrap py-16">Carregando pedido...</main>;
@@ -308,19 +314,51 @@ export function OrderPage() {
     home.data?.data.store.freeShippingThresholdCents ?? 0,
   );
   const method = paymentMethodLabel(data.paymentMethod);
+  const awaitingPayment = isOrderAwaitingPayment(data.orderStatus);
+  const currentTrackingLink = trackingLink.includes(`/acompanhar-pedido/${data.id}#`) ? trackingLink : '';
+
+  async function createTrackingLink(orderId: string) {
+    setCreatingLink(true);
+    try {
+      const response = await apiSend<DataResponse<{ token: string }>>(`/api/orders/${orderId}/tracking-link`, 'POST');
+      setTrackingLink(`${window.location.origin}/acompanhar-pedido/${orderId}#${response.data.token}`);
+    } catch (caught) {
+      notify(caught instanceof ApiError ? caught.message : 'Não foi possível gerar o link.', 'warning');
+    } finally {
+      setCreatingLink(false);
+    }
+  }
 
   return (
     <main className="store-wrap max-w-3xl py-8 sm:py-10">
-      <h1 className="type-title">{data.orderStatus === 'CANCELLED' ? 'Pedido cancelado' : 'Pedido confirmado'}</h1>
+      <h1 className="type-title">{data.reservationExpiredAt ? 'Reserva expirada' : data.orderStatus === 'CANCELLED' ? 'Pedido cancelado' : 'Acompanhe seu pedido'}</h1>
       <div className="mt-6 rounded-3xl border border-blush-200 bg-white p-4 sm:p-6">
         <p className="text-ink-700">Número {data.orderNumber}</p>
         <p className="mt-1 text-sm text-ink-500">{orderStatusLabel[data.orderStatus] ?? data.orderStatus}</p>
-        {data.orderStatus !== 'CANCELLED' ? (
+        <OrderProgress status={data.orderStatus} />
+        {awaitingPayment ? (
           <>
             <p className="mt-4 text-sm leading-6 text-ink-700">O pedido foi registrado. O pagamento ainda precisa ser combinado com a loja. Envie os detalhes pelo WhatsApp para continuar.</p>
+            {data.reservationExpiresAt && <p className="mt-2 text-sm text-ink-700">Itens reservados até {reservationDeadline(data.reservationExpiresAt)}. A loja precisa confirmar o pagamento até esse horário.</p>}
             {whatsapp ? <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="btn-cart mt-4 inline-flex w-full gap-2 sm:w-auto">Abrir pedido no WhatsApp</a> : <p className="mt-4 text-sm text-ink-500">O pedido foi registrado. A loja entrará em contato para combinar o pagamento.</p>}
           </>
-        ) : <p className="mt-4 text-sm text-ink-700">Este pedido foi cancelado e não conta como venda.</p>}
+        ) : data.orderStatus === 'CANCELLED' ? <p className="mt-4 text-sm text-ink-700">{data.reservationExpiredAt
+          ? 'O prazo passou sem confirmação de pagamento. Os itens voltaram ao estoque.'
+          : 'Este pedido foi cancelado.'}</p> : null}
+        {!user && (
+          <section className="mt-5 border-t border-blush-100 pt-4" aria-label="Link privado para acompanhamento">
+            <p className="text-sm text-ink-700">Guarde um link privado para acompanhar este pedido em outro dispositivo. Gerar um novo link invalida o anterior.</p>
+            {currentTrackingLink ? (
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <input className="field min-w-0 flex-1" readOnly aria-label="Link privado do pedido" value={currentTrackingLink} onFocus={event => event.currentTarget.select()} />
+                <button className="page-button" type="button" onClick={async () => {
+                  try { await navigator.clipboard.writeText(currentTrackingLink); notify('Link copiado.'); }
+                  catch { notify('Selecione e copie o link no campo ao lado.', 'info'); }
+                }}>Copiar link</button>
+              </div>
+            ) : <button className="page-button mt-3" type="button" disabled={creatingLink} onClick={() => void createTrackingLink(data.id)}>{creatingLink ? 'Gerando…' : 'Gerar link de acompanhamento'}</button>}
+          </section>
+        )}
         <ul className="mt-6 space-y-3">
           {data.items.map((item) => (
             <li key={item.id} className="flex items-center gap-3 border-t border-blush-100 pt-3 first:border-t-0 first:pt-0">
@@ -348,12 +386,7 @@ export function OrderPage() {
           {data.customerPhone ? <p>{data.customerPhone}</p> : null}
           {method ? <p className="mt-2">Pagamento escolhido: {method}</p> : null}
         </div>
-        {whatsapp && data.orderStatus !== 'CANCELLED' ? (
-          <a className="btn-cart mt-5" href={whatsapp} target="_blank" rel="noreferrer">
-            Enviar pedido pelo WhatsApp
-          </a>
-        ) : null}
-        {data.orderStatus !== 'CANCELLED' ? <div className="mt-6 border-t border-blush-100 pt-5">
+        {awaitingPayment ? <div className="mt-6 border-t border-blush-100 pt-5">
           {confirmCancel ? <div><p className="text-sm text-ink-700">Deseja cancelar este pedido? Os itens serão devolvidos ao estoque.</p><div className="mt-3 flex flex-wrap gap-3"><button type="button" className="page-button" disabled={cancelling} onClick={async () => {
             setCancelling(true); setCancelError('');
             try {

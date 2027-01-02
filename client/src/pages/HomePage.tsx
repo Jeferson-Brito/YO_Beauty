@@ -29,7 +29,7 @@ export function HomePage() {
   return (
     <main className="boutique">
       <Hero banner={hero} />
-      <div className="benefits-strip store-wrap grid grid-cols-2 py-5 md:grid-cols-4">
+      <div className="benefits-strip store-wrap hidden grid-cols-2 py-5 sm:grid md:grid-cols-4">
         <div><Package size={19} /><span>{data.store.freeShippingMessage || 'Entrega para todo o Brasil'}</span></div>
         <div><CreditCard size={19} /><span>{data.store.installmentMessage || 'Opções de pagamento'}</span></div>
         <div><Sparkles size={19} /><span>Seleção Yo Beauty</span></div>

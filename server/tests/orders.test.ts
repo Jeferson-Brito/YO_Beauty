@@ -3,6 +3,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { app } from '../src/app';
 import { prisma } from '../src/config/prisma';
 import { createInitialAdmin } from '../src/services/admin-account.service';
+import { expireOrderReservations, orderService } from '../src/services/order.service';
 
 const address = {
   recipientName: 'Cliente Pedido',
@@ -19,6 +20,49 @@ describe('carrinho e venda confirmada', () => {
   const buyer = request.agent(app);
   const other = request.agent(app);
   const admin = request.agent(app);
+
+  it('reserva a última unidade de uma combinação e devolve apenas a reserva vencida', async () => {
+    const cherry: [string, string][] = [['Cor', 'Cereja'], ['Tamanho', 'Mini']];
+    const nude: [string, string][] = [['Cor', 'Nude'], ['Tamanho', 'Mini']];
+    const product = await prisma.product.create({ data: {
+      slug: 'teste-reserva-por-variacao', sku: 'TESTE-RESERVA-VARIACAO', name: 'Batom teste',
+      description: 'Teste de reserva', priceCents: 2000, effectivePriceCents: 2000, stockQuantity: 2,
+      variants: [
+        { name: 'Cor', options: [{ name: 'Cereja', imageUrl: null }, { name: 'Nude', imageUrl: null }] },
+        { name: 'Tamanho', options: [{ name: 'Mini', imageUrl: null }] },
+      ],
+      variantStock: [{ selection: cherry, quantity: 1 }, { selection: nude, quantity: 1 }],
+    } });
+    const place = (selection: [string, string][]) => request.agent(app).post('/api/orders').send({
+      items: [{ productId: product.id, selection, quantity: 1 }],
+      phone: '81999990000', paymentMethod: 'pix', address,
+    });
+    try {
+      const results = await Promise.all([place(cherry), place(cherry), place(nude)]);
+      expect(results.slice(0, 2).map(result => result.status).sort()).toEqual([201, 422]);
+      expect(results[2].status).toBe(201);
+      const cherryOrder = results.slice(0, 2).find(result => result.status === 201)!.body.data;
+      const nudeOrder = results[2].body.data;
+      expect(cherryOrder.reservationExpiresAt).toBeTruthy();
+      expect((await prisma.product.findUniqueOrThrow({ where: { id: product.id } })).stockQuantity).toBe(0);
+      await orderService.advance(nudeOrder.id, 'AWAITING_PAYMENT');
+      await prisma.order.update({ where: { id: cherryOrder.id }, data: { reservationExpiresAt: new Date(Date.now() - 1000) } });
+      await expect(orderService.advance(cherryOrder.id, 'AWAITING_PAYMENT')).rejects.toMatchObject({ statusCode: 409 });
+      await Promise.all([expireOrderReservations(), expireOrderReservations()]);
+      const updated = await prisma.product.findUniqueOrThrow({ where: { id: product.id } });
+      expect(updated.stockQuantity).toBe(1);
+      expect(updated.variantStock).toEqual([{ selection: cherry, quantity: 1 }, { selection: nude, quantity: 0 }]);
+      expect(await prisma.order.findUnique({ where: { id: cherryOrder.id } })).toMatchObject({
+        orderStatus: 'CANCELLED', reservationExpiredAt: expect.any(Date),
+      });
+      expect(await prisma.order.findUnique({ where: { id: nudeOrder.id } })).toMatchObject({
+        orderStatus: 'PAID_AWAITING_PROCESSING', reservationExpiresAt: null, reservationExpiredAt: null,
+      });
+    } finally {
+      await prisma.order.deleteMany({ where: { items: { some: { productId: product.id } } } });
+      await prisma.product.delete({ where: { id: product.id } });
+    }
+  });
 
   afterAll(async () => {
     await prisma.order.deleteMany({
@@ -45,6 +89,13 @@ describe('carrinho e venda confirmada', () => {
       const path = '/api/orders/' + ids[0];
       await first.get(path).expect(200);
       await second.get(path).expect(404);
+      await second.post(path + '/tracking-link').expect(404);
+      const link = await first.post(path + '/tracking-link').expect(200);
+      const tracked = await request(app).post(path + '/track').send({ token: link.body.data.token }).expect(200);
+      expect(Object.keys(tracked.body.data).sort()).toEqual([
+        'createdAt', 'orderNumber', 'orderStatus', 'reservationExpiredAt', 'reservationExpiresAt',
+      ]);
+      await second.post('/api/orders/' + ids[2] + '/track').send({ token: link.body.data.token }).expect(404);
       await second.post(path + '/cancel').expect(404);
       await request(app).get(path).expect(401);
       expect((await request(app).get('/api/orders')).body.data).toEqual([]);
@@ -83,6 +134,7 @@ describe('carrinho e venda confirmada', () => {
       lastName: 'Pedido',
       email: 'pedido.teste@yobeauty.local',
       password: 'Cliente123',
+      acceptedTerms: true,
     });
     expect(registered.status).toBe(201);
     await other.post('/api/auth/register').send({
@@ -90,6 +142,7 @@ describe('carrinho e venda confirmada', () => {
       lastName: 'Cliente',
       email: 'outro.pedido@yobeauty.local',
       password: 'Cliente123',
+      acceptedTerms: true,
     });
 
     const tooMany = await buyer.post('/api/orders').send({
@@ -121,7 +174,7 @@ describe('carrinho e venda confirmada', () => {
     expect(created.status).toBe(201);
     expect(created.body.data.paymentStatus).toBeUndefined();
     expect(created.body.data.paymentMethod).toBe('pix');
-    expect(created.body.data.orderStatus).toBe('CONFIRMED');
+    expect(created.body.data.orderStatus).toBe('AWAITING_PAYMENT');
     expect(created.body.data.items).toHaveLength(1);
     expect(created.body.data.items[0].quantity).toBe(2);
     expect(created.body.data.items[0].unitPriceCents).toBe(2990);

@@ -1,5 +1,6 @@
 import type { Category, ProductImage, StoreBanner, StorePage, StoreSettings } from '@prisma/client';
 import type { ProductCardRecord, ProductDetailRecord } from '../repositories/product.repository';
+import { variantStockOf } from '../domain/variant-stock';
 
 export type Availability = 'in_stock' | 'low_stock' | 'out_of_stock';
 
@@ -45,6 +46,7 @@ export function toProductDetail(product: ProductDetailRecord, lowStockThreshold:
     ...toProductCard(product, lowStockThreshold),
     description: product.description,
     availableQuantity: product.stockQuantity,
+    variantStock: variantStockOf(product.variantStock),
     images: product.images.map(toImage),
   };
 }
