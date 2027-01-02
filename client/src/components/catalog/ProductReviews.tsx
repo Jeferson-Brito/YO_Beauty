@@ -1,4 +1,4 @@
-import { notify, useToastFeedback } from '../feedback/Toast';
+import { notify } from '../feedback/Toast';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, Ellipsis, SlidersHorizontal, Star, ThumbsUp, X } from 'lucide-react';
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type SyntheticEvent } from 'react';
@@ -147,9 +147,6 @@ export function ProductReviews({ slug }: { slug: string }) {
   const entries = (payload?.reviews ?? []).filter(review => filter === 'all' || review.rating === Number(filter));
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState('');
-  const [error, setError] = useState('');
-  useToastFeedback(error, 'warning');
-  const [success, setSuccess] = useState('');
   const [editing, setEditing] = useState<ProductReview | null>(null);
   const [, refreshTime] = useState(0);
   const admin = user?.role === 'ADMIN';
@@ -208,13 +205,12 @@ export function ProductReviews({ slug }: { slug: string }) {
   }
 
   function addPhotos(selected: File[]) {
-    setError('');
     if (selected.length + retained.length + files.length > 3) {
-      setError('Anexe até três fotos por avaliação.');
+      notify('Anexe até três fotos por avaliação.', 'warning');
       return;
     }
     if (selected.some(file => !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 4 * 1024 * 1024)) {
-      setError('Escolha fotos JPG, PNG ou WebP de até 4 MB cada.');
+      notify('Escolha fotos JPG, PNG ou WebP de até 4 MB cada.', 'warning');
       return;
     }
     setFiles(previous => [...previous, ...selected]);
@@ -230,14 +226,10 @@ export function ProductReviews({ slug }: { slug: string }) {
 
   function startReview() {
     clearDraft();
-    setError('');
-    setSuccess('');
     reviewDialog.current?.showModal();
   }
 
   function startEditing(review: ProductReview) {
-    setError('');
-    setSuccess('');
     setFiles([]);
     setRemovedPhotos([]);
     setRating(review.rating);
@@ -263,15 +255,13 @@ export function ProductReviews({ slug }: { slug: string }) {
       return apiSendForm(editing ? path + '/' + editing.id : path, editing ? 'PATCH' : 'POST', form);
     },
     onSuccess: async () => {
-      setError('');
-      setSuccess('Sua avaliação foi salva.');
       notify('Sua avaliação foi salva.');
       reviewDialog.current?.close();
       clearDraft();
       await refreshRatings();
     },
     onError: (caught) => {
-      setError(caught instanceof ApiError ? caught.message : 'Não foi possível publicar a avaliação.');
+      notify(caught instanceof ApiError ? caught.message : 'Não foi possível publicar a avaliação.', 'warning');
     },
   });
 
@@ -280,7 +270,6 @@ export function ProductReviews({ slug }: { slug: string }) {
     onSuccess: async (_data, reviewId) => {
       if (editing?.id === reviewId) clearDraft();
       deleteDialog.current?.close();
-      setSuccess('Avaliação excluída.');
       notify('Avaliação excluída.');
       await refreshRatings();
     },
@@ -300,17 +289,16 @@ export function ProductReviews({ slug }: { slug: string }) {
   });
 
   function publish() {
-    setSuccess('');
     if (editing && !canEdit(editing)) {
-      setError('O prazo para editar esta avaliação terminou.');
+      notify('O prazo para editar esta avaliação terminou.', 'warning');
       return;
     }
     if (rating < 1) {
-      setError('Escolha de 1 a 5 estrelas.');
+      notify('Escolha de 1 a 5 estrelas.', 'warning');
       return;
     }
     if (comment.trim().length < 2) {
-      setError('Escreva um comentário.');
+      notify('Escreva um comentário.', 'warning');
       return;
     }
     save.mutate();
@@ -345,8 +333,6 @@ export function ProductReviews({ slug }: { slug: string }) {
         </div>
 
         <button type="button" className="btn-cart mt-5 min-h-11" onClick={startReview}>Criar avaliação</button>
-        {error && !reviewDialog.current?.open && <p role="alert" className="mt-3 text-sm text-magenta-700">{error}</p>}
-      {success && <p role="status" className="mt-3 text-sm text-emerald-800">{success}</p>}
 
       </div>
       <div className="min-w-0">
@@ -402,7 +388,7 @@ export function ProductReviews({ slug }: { slug: string }) {
                       {canDelete(review) && (
                         <button type="button" disabled={remove.isPending} onClick={event => {
                           event.currentTarget.closest('details')?.removeAttribute('open');
-                          setError(''); setSuccess(''); setDeleteId(review.id); deleteDialog.current?.showModal();
+                          setDeleteId(review.id); deleteDialog.current?.showModal();
                         }}>Excluir</button>
                       )}
                     </div>
@@ -449,7 +435,7 @@ export function ProductReviews({ slug }: { slug: string }) {
       </dialog>
       <dialog ref={reviewDialog} className="review-dialog" aria-labelledby="review-dialog-title"
         onCancel={event => { if (save.isPending) event.preventDefault(); }}
-        onClose={() => { clearDraft(); setError(''); }}>
+        onClose={clearDraft}>
         <header className="review-dialog-heading">
           <h3 id="review-dialog-title" className="text-xl font-semibold">{editing ? 'Editar avaliação' : 'Criar avaliação'}</h3>
           <button type="button" className="review-icon-button" aria-label="Fechar formulário de avaliação" disabled={save.isPending} onClick={() => reviewDialog.current?.close()}>
@@ -500,7 +486,6 @@ export function ProductReviews({ slug }: { slug: string }) {
               ))}
             </div>
           </div>
-          {error ? <p role="alert" className="mt-2 text-sm text-magenta-700">{error}</p> : null}
           <div className="review-dialog-actions">
             <button type="button" className="page-button" disabled={save.isPending} onClick={() => reviewDialog.current?.close()}>Cancelar</button>
             <button type="submit" className="btn-cart" disabled={save.isPending || Boolean(editing && !canEdit(editing))}>
