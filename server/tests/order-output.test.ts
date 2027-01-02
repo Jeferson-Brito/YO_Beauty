@@ -10,7 +10,8 @@ describe('forma escolhida nos comprovantes', () => {
     const order = {
       orderNumber: 'TESTE-001', customerName: 'Cliente teste', customerEmail: 'teste@example.local', customerPhone: '',
       createdAt: '2026-11-07T12:00:00.000Z', address: {}, orderStatus: 'AWAITING_PAYMENT', paymentMethod, creditInstallments,
-      subtotalCents: 1000, shippingCostCents: 0, totalCents: 1000,
+      subtotalCents: 1000, shippingCostCents: 0,
+      creditInterestCents: creditInstallments === 3 ? 50 : 0, totalCents: creditInstallments === 3 ? 1050 : 1000,
       items: [{ id: 'item', name: 'Produto teste', quantity: 1, unitPriceCents: 1000, lineTotalCents: 1000 }],
     };
     const text = orderWhatsappText(order);
@@ -18,7 +19,12 @@ describe('forma escolhida nos comprovantes', () => {
     writeReceipt({ open() {}, write(value: string) { html = value; }, close() {} } as unknown as Document, order);
     expect(text).toContain(`Forma escolhida: ${label}`);
     expect(text).toContain('Pedido recebido');
-    if (creditInstallments === 3) expect(text).toContain('Total antes dos juros:');
+    if (creditInstallments === 3) {
+      expect(text).toContain('Parcelas: 3x de R$');
+      expect(text).toContain('3,50');
+      expect(text).toContain('10,50');
+      expect(html).toContain('Parcelas');
+    }
     expect(html).toContain(`<strong>${label}</strong>`);
     expect(html).toContain('Aguardando pagamento');
   });

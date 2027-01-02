@@ -22,11 +22,12 @@ describe('painel de catálogo', () => {
       lastName: 'Painel',
       email: 'cliente.painel@yobeauty.local',
       password: 'Cliente123',
-    });
+      acceptedTerms: true,
+    }).expect(201);
     await customer.post('/api/auth/login').send({
       email: 'cliente.painel@yobeauty.local',
       password: 'Cliente123',
-    });
+    }).expect(200);
     await createInitialAdmin({
       name: 'Painel',
       email: 'painel.teste@yobeauty.local',

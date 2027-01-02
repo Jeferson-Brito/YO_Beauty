@@ -123,11 +123,16 @@ export function AdminLayout() {
       {menuOpen ? <button type="button" className="fixed inset-0 z-30 bg-ink-900/40 backdrop-blur-sm lg:hidden" aria-label="Fechar menu de navegação" onClick={() => setMenuOpen(false)} /> : null}
       <div className="admin-shell-grid lg:grid lg:min-h-screen" data-sidebar-collapsed={sidebarCollapsed}>
         <aside ref={menuRef} id="admin-navigation" role={menuOpen ? 'dialog' : undefined} aria-modal={menuOpen || undefined} aria-label="Menu administrativo" className={`admin-sidebar fixed inset-y-0 left-0 z-40 flex w-[272px] flex-col transition-transform lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 lg:visible ${menuOpen ? 'visible translate-x-0' : 'invisible -translate-x-full'}`}>
-          <div className="admin-sidebar-brand flex items-start justify-between gap-3 px-6 pt-6 pb-5">
+          <div className="admin-sidebar-brand flex items-center justify-between gap-3 px-6 pt-6 pb-5">
             <NavLink to="/admin" end onClick={() => setMenuOpen(false)} aria-label="Yo Beauty, início do painel" className="block">
               <img src="/brand/logo-horizontal-branco.png" alt="Yo Beauty" className="h-auto w-[156px]" />
             </NavLink>
             <button type="button" className="grid h-9 w-9 place-items-center rounded-full text-white hover:bg-white/10 lg:hidden" aria-label="Fechar menu" onClick={() => setMenuOpen(false)}><X size={18} /></button>
+            <button type="button" className="hidden size-11 shrink-0 place-items-center rounded-xl text-white ring-1 ring-white/20 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-300 lg:grid"
+              aria-label={sidebarCollapsed ? 'Expandir menu do painel' : 'Recolher menu do painel'} aria-controls="admin-navigation" aria-expanded={!sidebarCollapsed}
+              onClick={() => setSidebarCollapsed(collapsed => !collapsed)}>
+              {sidebarCollapsed ? <PanelLeftOpen size={19} aria-hidden /> : <PanelLeftClose size={19} aria-hidden />}
+            </button>
           </div>
           <nav aria-label="Administração" className="flex-1 space-y-5 overflow-y-auto px-3 pb-6">
             <div><p className="admin-nav-heading">Visão geral</p><div className="space-y-1"><SideLink link={indicatorsLink} onNavigate={() => setMenuOpen(false)} /><SideLink link={ordersLink} onNavigate={() => setMenuOpen(false)} /></div></div>
@@ -139,11 +144,6 @@ export function AdminLayout() {
           <header className={`admin-topbar sticky top-0 z-20 flex min-h-20 items-center justify-between gap-3 px-4 sm:px-7 lg:px-9 ${scrolled ? 'is-compact' : ''}`}>
             <div className="flex min-w-0 items-center gap-3">
               <button ref={menuTrigger} type="button" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-blush-200 bg-white lg:hidden" aria-label="Abrir menu do painel" aria-controls="admin-navigation" aria-expanded={menuOpen} onClick={() => setMenuOpen(open => !open)}><Menu size={19} /></button>
-              <button type="button" className="hidden h-11 w-11 shrink-0 place-items-center rounded-xl border border-blush-200 bg-white lg:grid"
-                aria-label={sidebarCollapsed ? 'Expandir menu do painel' : 'Recolher menu do painel'} aria-controls="admin-navigation" aria-expanded={!sidebarCollapsed}
-                onClick={() => setSidebarCollapsed(collapsed => !collapsed)}>
-                {sidebarCollapsed ? <PanelLeftOpen size={19} aria-hidden /> : <PanelLeftClose size={19} aria-hidden />}
-              </button>
               <p className="flex min-w-0 items-center gap-2 text-sm font-medium [overflow-wrap:anywhere]"><span className="hidden text-ink-500 sm:inline">Painel</span><ChevronRight size={13} className="hidden text-ink-500 sm:block" aria-hidden />{current?.label ?? 'Loja'}</p>
             </div>
             <div className="flex shrink-0 items-center gap-2">

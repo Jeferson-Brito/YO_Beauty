@@ -34,13 +34,14 @@ describe('dashboard comercial', () => {
       lastName: 'Indicador',
       email: 'dashboard.teste@yobeauty.local',
       password: 'Cliente123',
-    });
+      acceptedTerms: true,
+    }).expect(201);
     const pending = await buyer.post('/api/orders').send({
       items: [{ productId: gloss.id, quantity: 1 }],
       phone: '81999990000',
       paymentMethod: 'pix',
       address,
-    });
+    }).expect(201);
     const paid = await buyer.post('/api/orders').send({
       items: [{ productId: gloss.id, quantity: 1 }],
       phone: '81999990000',

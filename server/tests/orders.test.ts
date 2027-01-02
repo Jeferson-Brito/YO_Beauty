@@ -174,16 +174,29 @@ describe('carrinho e venda confirmada', () => {
     };
     await buyer.post('/api/orders').send({ ...payable, creditInstallments: 4 }).expect(422);
     await buyer.post('/api/orders').send({ ...payable, paymentMethod: 'pix' }).expect(422);
-    const created = await buyer.post('/api/orders').send(payable);
+    const creditSettings = await prisma.storeSettings.findUniqueOrThrow({
+      where: { id: 'default' }, select: { creditMaxInstallments: true, creditInterestBps: true },
+    });
+    const created = await (async () => {
+      await prisma.storeSettings.update({ where: { id: 'default' }, data: { creditMaxInstallments: 12, creditInterestBps: 500 } });
+      try {
+        await buyer.post('/api/orders').send({ ...payable, creditInstallments: 13 }).expect(422);
+        await buyer.post('/api/orders').send({ ...payable, expectedCreditTotalCents: 5980 }).expect(409);
+        return await buyer.post('/api/orders').send({ ...payable, creditInstallments: 12, expectedCreditTotalCents: 6279 });
+      } finally {
+        await prisma.storeSettings.update({ where: { id: 'default' }, data: creditSettings });
+      }
+    })();
     expect(created.status).toBe(201);
     expect(created.body.data.paymentStatus).toBeUndefined();
     expect(created.body.data.paymentMethod).toBe('credit');
-    expect(created.body.data.creditInstallments).toBe(3);
+    expect(created.body.data.creditInstallments).toBe(12);
+    expect(created.body.data.creditInterestCents).toBe(299);
     expect(created.body.data.orderStatus).toBe('AWAITING_PAYMENT');
     expect(created.body.data.items).toHaveLength(1);
     expect(created.body.data.items[0].quantity).toBe(2);
     expect(created.body.data.items[0].unitPriceCents).toBe(2990);
-    expect(created.body.data.totalCents).toBe(5980);
+    expect(created.body.data.totalCents).toBe(6279);
     expect(created.body.data.payment).toBeUndefined();
     expect(await prisma.payment.count({ where: { orderId: created.body.data.id } })).toBe(0);
     expect((await prisma.product.findUniqueOrThrow({ where: { id: gloss.id } })).stockQuantity).toBe(38);
@@ -194,7 +207,7 @@ describe('carrinho e venda confirmada', () => {
     expect((await request(app).post(`/api/orders/${created.body.data.id}/cancel`)).status).toBe(401);
     const mine = await buyer.get(`/api/orders/${created.body.data.id}`);
     expect(mine.status).toBe(200);
-    expect(mine.body.data.creditInstallments).toBe(3);
+    expect(mine.body.data.creditInstallments).toBe(12);
     expect(mine.body.data.address.state).toBe('PE');
 
     await createInitialAdmin({

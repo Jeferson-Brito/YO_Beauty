@@ -12,6 +12,7 @@ describe('acesso e administrador inicial', () => {
       lastName: 'Teste',
       email: 'cliente.teste@yobeauty.local',
       password: 'Cliente123',
+      acceptedTerms: true,
       role: 'ADMIN',
     });
 

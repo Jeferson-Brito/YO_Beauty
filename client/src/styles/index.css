@@ -569,6 +569,7 @@
     padding-inline: 4px;
   }
   .admin-shell-grid[data-sidebar-collapsed="true"] .admin-sidebar-user { margin-inline: 8px; }
+  .admin-shell-grid[data-sidebar-collapsed="true"] .admin-sidebar-brand { flex-direction: column; }
   .admin-shell-grid[data-sidebar-collapsed="true"] .admin-sidebar-brand img { width: 60px; }
 }
 @media (prefers-reduced-motion: reduce) {
