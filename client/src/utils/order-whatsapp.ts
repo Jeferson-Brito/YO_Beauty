@@ -13,8 +13,19 @@ export const PAYMENT_METHODS = [
 
 export type PaymentMethodId = (typeof PAYMENT_METHODS)[number]['id'];
 
-export function paymentMethodLabel(id?: string | null) {
-  return PAYMENT_METHODS.find((method) => method.id === id)?.label ?? (id === 'boleto' ? 'Boleto' : '');
+export function installmentAmounts(totalCents: number, count: number) {
+  const installmentCents = Math.floor(totalCents / count);
+  return { installmentCents, lastCents: totalCents - installmentCents * (count - 1) };
+}
+
+export function installmentLabel(count: number, totalCents: number) {
+  const { installmentCents, lastCents } = installmentAmounts(totalCents, count);
+  return `${count}x de ${formatBRL(installmentCents)}${lastCents !== installmentCents ? ` (última de ${formatBRL(lastCents)})` : ''}`;
+}
+
+export function paymentMethodLabel(id?: string | null, installments?: number | null, interestCents = 0) {
+  const label = PAYMENT_METHODS.find((method) => method.id === id)?.label ?? (id === 'boleto' ? 'Boleto' : '');
+  return id === 'credit' && installments ? `${label} em ${installments}x${interestCents > 0 ? ' com juros' : ''}` : label;
 }
 
 export function enabledPaymentMethods(flags?: PaymentFlags | null) {
@@ -40,6 +51,8 @@ type OrderMessage = {
   shippingCostCents: number;
   totalCents: number;
   paymentMethod?: string;
+  creditInstallments?: number | null;
+  creditInterestCents?: number;
 };
 
 export function orderWhatsappText(order: OrderMessage, freeShippingThresholdCents = 0) {
@@ -50,7 +63,7 @@ export function orderWhatsappText(order: OrderMessage, freeShippingThresholdCent
   const place = [address.neighborhood?.trim(), [address.city?.trim(), address.state?.trim()].filter(Boolean).join('/')].filter(Boolean).join(' — ');
   const freeShipping = freeShippingThresholdCents > 0 && order.shippingCostCents === 0 && order.subtotalCents >= freeShippingThresholdCents;
   const freight = order.shippingCostCents > 0 ? formatBRL(order.shippingCostCents) : freeShipping ? 'Grátis' : 'Ainda não incluído';
-  const method = paymentMethodLabel(order.paymentMethod) || 'Não informado';
+  const method = paymentMethodLabel(order.paymentMethod, order.creditInstallments, order.creditInterestCents) || 'Não informado';
   const items = order.items
     .map((item) => `• ${item.quantity}× ${item.name}\n  ${formatBRL(item.unitPriceCents)} cada · ${formatBRL(item.lineTotalCents)}`)
     .join('\n');
@@ -75,10 +88,12 @@ export function orderWhatsappText(order: OrderMessage, freeShippingThresholdCent
     '*Valores*',
     `Subtotal: ${formatBRL(order.subtotalCents)}`,
     `Frete: ${freight}`,
+    order.creditInterestCents ? `Juros: ${formatBRL(order.creditInterestCents)}` : '',
     `Total: ${formatBRL(order.totalCents)}`,
     '',
     '*Pagamento*',
     `Forma escolhida: ${method}`,
+    order.creditInstallments ? `Parcelas: ${installmentLabel(order.creditInstallments, order.totalCents)}` : '',
     'Pedido recebido pelo site.',
   ]
     .filter((line, index, list) => line !== '' || list[index - 1] !== '')

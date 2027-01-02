@@ -255,7 +255,7 @@ export function BannersPage() {
     <div>
       <PageHeader
         title="Banners"
-        hint="Escolha onde o banner deve aparecer. Confira a prévia antes de salvar."
+        hint="Confira a posição do banner na prévia."
       />
       {banners.isError ? <div className="mb-4"><Notice>Não foi possível carregar os banners.</Notice><button type="button" className="admin-secondary-button mt-2" onClick={() => void banners.refetch()}>Tentar novamente</button></div> : null}
       <fieldset disabled={saving || !banners.data} className="min-w-0 space-y-5">

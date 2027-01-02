@@ -796,6 +796,8 @@ export const adminCatalogService = {
       freeShippingMessage: settings.freeShippingMessage,
       freeShippingThresholdCents: settings.freeShippingThresholdCents,
       installmentMessage: settings.installmentMessage,
+      creditMaxInstallments: settings.creditMaxInstallments,
+      creditInterestBps: settings.creditInterestBps,
       supportBarMessage: settings.supportBarMessage,
       businessHours: settings.businessHours,
       footerNote: settings.footerNote,
@@ -822,6 +824,8 @@ export const adminCatalogService = {
     freeShippingMessage: string;
     freeShippingThresholdCents: number;
     installmentMessage: string;
+    creditMaxInstallments?: number;
+    creditInterestBps?: number;
     supportBarMessage: string;
     businessHours: string;
     footerNote: string;
@@ -845,6 +849,8 @@ export const adminCatalogService = {
         freeShippingMessage: input.freeShippingMessage,
         freeShippingThresholdCents: input.freeShippingThresholdCents,
         installmentMessage: input.installmentMessage,
+        creditMaxInstallments: input.creditMaxInstallments,
+        creditInterestBps: input.creditInterestBps,
         supportBarMessage: input.supportBarMessage,
         businessHours: input.businessHours,
         footerNote: input.footerNote,

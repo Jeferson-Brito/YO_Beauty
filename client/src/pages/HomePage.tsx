@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight, Heart, MessageCircle, Package, CreditCard, Sparkles } from 'lucide-react';
+import { ArrowRight, MessageCircle, Package, CreditCard, Sparkles } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { SponsoredBanner } from '../components/catalog/SponsoredBanner';
 import { ProductCard } from '../components/catalog/ProductCard';
@@ -31,14 +31,17 @@ export function HomePage() {
       <Hero banner={hero} />
       <div className="benefits-strip store-wrap hidden grid-cols-2 py-5 sm:grid md:grid-cols-4">
         <div><Package size={19} /><span>{data.store.freeShippingMessage || 'Entrega para todo o Brasil'}</span></div>
-        <div><CreditCard size={19} /><span>{data.store.installmentMessage || 'Opções de pagamento'}</span></div>
+        <div><CreditCard size={19} aria-hidden /><span>{data.store.installmentMessage ||
+          (data.store.paymentMethods?.creditCard !== false && data.store.creditMaxInstallments > 1
+            ? `Crédito em até ${data.store.creditMaxInstallments}x ${data.store.creditInterestBps ? 'com juros' : 'sem juros'}`
+            : 'Opções de pagamento')}</span></div>
         <div><Sparkles size={19} /><span>Seleção Yo Beauty</span></div>
         <div><MessageCircle size={19} /><span>{data.store.supportBarMessage || 'Atendimento por WhatsApp'}</span></div>
       </div>
       {data.homeCategories.length > 0 && (
         <nav aria-label="Comprar por categoria" className="store-wrap pt-7 sm:pt-10">
           <div className="mb-5 flex items-center justify-between gap-3">
-            <div><h2 className="type-section">Navegue por categorias</h2><p className="section-intro">Encontre o que combina com sua rotina de beleza.</p></div>
+            <h2 className="type-section">Categorias</h2>
             <Link to="/produtos" className="text-link inline-flex min-h-11 items-center gap-2 text-sm font-semibold">
               Ver produtos <ArrowRight size={16} aria-hidden />
             </Link>
@@ -58,7 +61,7 @@ export function HomePage() {
         <section data-reveal className="store-wrap py-8 sm:py-12">
           <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
             <div><h2 className="type-section">{featured.title}</h2>
-              <p className="section-intro">{featured.subtitle || 'Uma seleção especial para você.'}</p>
+              {featured.subtitle && <p className="section-intro">{featured.subtitle}</p>}
             </div>
             <div className="flex flex-wrap items-center gap-3">
               <div className="collection-tabs">{collections.map(entry => (
@@ -94,15 +97,6 @@ export function HomePage() {
           </div>
         </section>
       ))}
-      <section data-reveal className="store-wrap pb-4 pt-10">
-        <div className="beauty-note relative overflow-hidden rounded-[2rem] border border-blush-200 bg-blush-50 px-6 py-12 text-center sm:px-12 sm:py-16">
-          <Heart className="mx-auto mb-4 text-magenta-500" size={24} strokeWidth={1.3} aria-hidden />
-          <p className="type-note !text-[10px]">Do nosso cantinho para o seu</p>
-          <h2 className="type-title mx-auto mt-3 max-w-lg">Pequenos cuidados.<br /><em>Grandes sorrisos.</em></h2>
-          <p className="type-body mx-auto mt-4 max-w-md">Makes, cosméticos e acessórios para deixar a sua rotina ainda mais sua.</p>
-          <Link to="/produtos" className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-magenta-700">Encontre seu próximo favorito <ArrowRight size={16} /></Link>
-        </div>
-      </section>
       {leftPromo || rightPromo ? (
         <section data-reveal className={`store-wrap grid gap-5 pb-10 ${leftPromo && rightPromo ? 'lg:grid-cols-2' : 'grid-cols-1'}`}>
           {leftPromo ? <PromoBanner banner={leftPromo} align="left" /> : null}

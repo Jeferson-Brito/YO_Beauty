@@ -162,18 +162,23 @@ describe('carrinho e venda confirmada', () => {
     });
     expect(unavailable.status).toBe(422);
 
-    const created = await buyer.post('/api/orders').send({
+    const payable = {
       items: [
         { productId: gloss.id, quantity: 1 },
         { productId: gloss.id, quantity: 1 },
       ],
       phone: '81999990000',
-      paymentMethod: 'pix',
+      paymentMethod: 'credit',
+      creditInstallments: 3,
       address,
-    });
+    };
+    await buyer.post('/api/orders').send({ ...payable, creditInstallments: 4 }).expect(422);
+    await buyer.post('/api/orders').send({ ...payable, paymentMethod: 'pix' }).expect(422);
+    const created = await buyer.post('/api/orders').send(payable);
     expect(created.status).toBe(201);
     expect(created.body.data.paymentStatus).toBeUndefined();
-    expect(created.body.data.paymentMethod).toBe('pix');
+    expect(created.body.data.paymentMethod).toBe('credit');
+    expect(created.body.data.creditInstallments).toBe(3);
     expect(created.body.data.orderStatus).toBe('AWAITING_PAYMENT');
     expect(created.body.data.items).toHaveLength(1);
     expect(created.body.data.items[0].quantity).toBe(2);
@@ -189,6 +194,7 @@ describe('carrinho e venda confirmada', () => {
     expect((await request(app).post(`/api/orders/${created.body.data.id}/cancel`)).status).toBe(401);
     const mine = await buyer.get(`/api/orders/${created.body.data.id}`);
     expect(mine.status).toBe(200);
+    expect(mine.body.data.creditInstallments).toBe(3);
     expect(mine.body.data.address.state).toBe('PE');
 
     await createInitialAdmin({

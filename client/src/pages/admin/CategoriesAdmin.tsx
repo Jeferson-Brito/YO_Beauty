@@ -170,7 +170,6 @@ export function CategoriesPage() {
     <div>
       <PageHeader
         title="Categorias"
-        hint="Escolha uma categoria para ver os produtos dela."
         action={<button type="button" className="btn-cart w-auto shrink-0 px-6" onClick={openNew}>Nova categoria</button>}
       />
       {categories.isError ? <div className="mb-4"><Notice>Não foi possível carregar as categorias.</Notice><button type="button" className="admin-secondary-button mt-2" onClick={() => void categories.refetch()}>Tentar novamente</button></div> : null}

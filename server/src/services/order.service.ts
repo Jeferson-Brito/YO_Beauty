@@ -134,6 +134,8 @@ function toOrder(order: Prisma.OrderGetPayload<{ include: typeof orderInclude }>
     discountAmountCents: order.discountAmountCents,
     totalCents: order.totalCents,
     paymentMethod: order.paymentMethod,
+    creditInstallments: order.creditInstallments,
+    creditInterestCents: order.creditInterestCents,
     orderStatus: order.orderStatus,
     reservationExpiresAt: order.reservationExpiresAt,
     reservationExpiredAt: order.reservationExpiredAt,
@@ -304,7 +306,7 @@ export const orderService = {
 
   async place(
     user: Guest | { id: string; email: string },
-    input: { items: RequestedItem[]; phone: string; address: AddressInput; paymentMethod: string },
+    input: { items: RequestedItem[]; phone: string; address: AddressInput; paymentMethod: string; creditInstallments?: number; expectedCreditTotalCents?: number },
   ) {
     const requested = mergeItems(input.items);
     const preview = await this.quote(requested);
@@ -347,7 +349,17 @@ export const orderService = {
       const subtotalCents = priced.reduce((sum, line) => sum + line.unitPriceCents * line.quantity, 0);
       const settings = await tx.storeSettings.findUnique({ where: { id: 'default' } });
       const shipping = shippingFor(subtotalCents, settings?.freeShippingThresholdCents ?? 0);
-      const totalCents = subtotalCents + shipping.shippingCostCents;
+      const creditInstallments = input.paymentMethod === 'credit' ? input.creditInstallments ?? 1 : null;
+      if (creditInstallments !== null && creditInstallments > (settings?.creditMaxInstallments ?? 3)) {
+        throw new AppError(422, 'A quantidade de parcelas mudou. Escolha uma opção disponível.', 'CREDIT_TERMS_CHANGED');
+      }
+      const baseTotalCents = subtotalCents + shipping.shippingCostCents;
+      const creditInterestCents = creditInstallments !== null && creditInstallments > 1
+        ? Math.round(baseTotalCents * (settings?.creditInterestBps ?? 0) / 10_000) : 0;
+      const totalCents = baseTotalCents + creditInterestCents;
+      if (input.expectedCreditTotalCents !== undefined && input.expectedCreditTotalCents !== totalCents) {
+        throw new AppError(409, 'O valor do pedido mudou. Confira o resumo antes de confirmar.', 'CREDIT_TOTAL_CHANGED');
+      }
       const orderNumber = `YB-${new Date().getFullYear()}-${randomBytes(3).toString('hex').toUpperCase()}`;
 
       const created = await tx.order.create({
@@ -363,6 +375,8 @@ export const orderService = {
           discountAmountCents: 0,
           totalCents,
           paymentMethod: input.paymentMethod,
+          creditInstallments,
+          creditInterestCents,
           orderStatus: 'AWAITING_PAYMENT',
           reservationExpiresAt: new Date(Date.now() + env.ORDER_RESERVATION_MINUTES * 60_000),
           items: {

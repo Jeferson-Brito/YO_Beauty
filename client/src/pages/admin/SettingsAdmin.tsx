@@ -19,6 +19,8 @@ type SettingsDraft = {
   freeShippingMessage: string;
   freeShipping: string;
   installmentMessage: string;
+  creditMaxInstallments: string;
+  creditInterest: string;
   supportBarMessage: string;
   businessHours: string;
   footerNote: string;
@@ -47,6 +49,8 @@ function fromSettings(settings: AdminSettings): SettingsDraft {
     freeShippingMessage: settings.freeShippingMessage,
     freeShipping: reaisInput(settings.freeShippingThresholdCents),
     installmentMessage: settings.installmentMessage,
+    creditMaxInstallments: String(settings.creditMaxInstallments ?? 3),
+    creditInterest: reaisInput(settings.creditInterestBps ?? 0),
     supportBarMessage: settings.supportBarMessage,
     businessHours: settings.businessHours,
     footerNote: settings.footerNote,
@@ -94,8 +98,15 @@ function SettingsForm({ initial }: { initial: AdminSettings }) {
     setError('');
     setSaved('');
     const freeShippingThresholdCents = centsFromInput(draft.freeShipping);
+    const creditMaxInstallments = Number(draft.creditMaxInstallments);
+    const creditInterestBps = centsFromInput(draft.creditInterest);
     if (freeShippingThresholdCents == null) {
       setError('Informe o valor do frete grátis, por exemplo 199,00.');
+      return;
+    }
+    if (!Number.isInteger(creditMaxInstallments) || creditMaxInstallments < 1 || creditMaxInstallments > 24
+      || creditInterestBps == null || creditInterestBps < 0 || creditInterestBps > 10_000) {
+      setError('Informe até 24 parcelas e uma taxa de juros entre 0 e 100%.');
       return;
     }
     try {
@@ -109,6 +120,8 @@ function SettingsForm({ initial }: { initial: AdminSettings }) {
         freeShippingMessage: draft.freeShippingMessage,
         freeShippingThresholdCents,
         installmentMessage: draft.installmentMessage,
+        creditMaxInstallments,
+        creditInterestBps,
         supportBarMessage: draft.supportBarMessage,
         businessHours: draft.businessHours,
         footerNote: draft.footerNote,
@@ -144,7 +157,7 @@ function SettingsForm({ initial }: { initial: AdminSettings }) {
     <div className="space-y-4">
       <PageHeader
         title="Configurações"
-        hint="Salve aqui os dados da loja, frete e pagamentos. A cor é aplicada diretamente na prévia."
+        hint="Cor e páginas têm seus próprios controles de salvamento."
         action={<button type="button" className="btn-cart w-auto shrink-0 px-6" onClick={() => void save()}>Salvar dados da loja</button>}
       />
       {error ? <Notice>{error}</Notice> : null}
@@ -196,7 +209,7 @@ function SettingsForm({ initial }: { initial: AdminSettings }) {
             <Field label="Mensagem de frete">
               <TextInput value={draft.freeShippingMessage} onChange={(event) => patch({ freeShippingMessage: event.target.value })} />
             </Field>
-            <Field label="Parcelamento">
+            <Field label="Mensagem de parcelamento" hint="Opcional. Se ficar vazia, a loja mostra o limite configurado.">
               <TextInput value={draft.installmentMessage} onChange={(event) => patch({ installmentMessage: event.target.value })} />
             </Field>
           </div>
@@ -206,6 +219,22 @@ function SettingsForm({ initial }: { initial: AdminSettings }) {
             <Toggle pressed={draft.creditCard} onClick={() => patch({ creditCard: !draft.creditCard })}>Crédito</Toggle>
             <Toggle pressed={draft.debitCard} onClick={() => patch({ debitCard: !draft.debitCard })}>Débito</Toggle>
           </div>
+          {draft.creditCard && (
+            <fieldset className="mt-5 border-t border-blush-200 pt-4">
+              <legend className="pr-2 text-sm font-semibold">Cartão de crédito</legend>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Máximo de parcelas">
+                  <TextInput type="number" min={1} max={24} step={1} value={draft.creditMaxInstallments}
+                    onChange={event => patch({ creditMaxInstallments: event.target.value })} />
+                </Field>
+                <Field label="Juros no parcelamento (%)">
+                  <TextInput inputMode="decimal" value={draft.creditInterest} placeholder="5,00"
+                    onChange={event => patch({ creditInterest: event.target.value })} />
+                </Field>
+              </div>
+              <p className="mt-2 text-sm text-ink-500">A taxa é aplicada uma vez sobre o total quando a compra é dividida em duas ou mais parcelas.</p>
+            </fieldset>
+          )}
         </Panel>
         <Panel title="Impressão">
           <p className="mb-3 text-sm text-ink-500">

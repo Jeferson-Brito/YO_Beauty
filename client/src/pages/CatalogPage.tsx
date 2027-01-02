@@ -71,7 +71,7 @@ export function CatalogPage() {
   );
 }
 
-export function ShelfPage({ title, description, collection }: { title: string; description: string; collection: 'new' | 'sale' }) {
+export function ShelfPage({ title, collection }: { title: string; collection: 'new' | 'sale' }) {
   const [params, setParams] = useSearchParams();
   const page = readPage(params.get('page'));
   const category = params.get('category') ?? '';
@@ -100,7 +100,6 @@ export function ShelfPage({ title, description, collection }: { title: string; d
   return (
     <ProductListing
       title={title}
-      description={description}
       total={products.data ? products.data.meta?.total ?? products.data.data.length : null}
       sort={sort}
       onSort={(next) => update({ sort: next })}
@@ -170,7 +169,6 @@ export function CategoryPage() {
 
 export function ProductPage() {
   const navigate = useNavigate();
-  const [shareMessage, setShareMessage] = useState('');
   const slug = usePathSlug();
   const home = useHome();
   const { cart, addToCart, isFavorite, toggleFavorite } = useShop();
@@ -208,7 +206,6 @@ export function ProductPage() {
     setShowOptionErrors(false);
     setPhotoIndex(0);
     setPhotoRotationPaused(false);
-    setShareMessage('');
   }, [slug]);
 
   const photoCount = item?.images.length ?? 0;
@@ -380,15 +377,12 @@ export function ProductPage() {
             <button type="button" className="grid size-11 shrink-0 place-items-center rounded-full border border-blush-200 text-magenta-700" aria-label="Compartilhar produto" onClick={async () => {
               try {
                 await navigator.clipboard.writeText(window.location.href.split('#')[0]);
-                setShareMessage('Link copiado');
                 notify('Link do produto copiado.');
               } catch {
-                setShareMessage('Copie o endereço do produto pela barra do navegador.');
-                notify('Não foi possível copiar o link automaticamente.', 'warning');
+                notify('Copie o endereço do produto pela barra do navegador.', 'warning');
               }
             }}><Share2 size={18} aria-hidden /></button>
           </div>
-          <p role="status" className="text-sm text-magenta-700">{shareMessage}</p>
           <a href="#avaliacoes" className="inline-block underline-offset-4 hover:underline"><ProductReviewSummary slug={item.slug} cardSummary={item.reviewSummary ?? { average: null, count: 0 }} /></a>
           <a href="#avaliacoes" className="text-link ml-3 inline-flex min-h-11 items-center text-xs font-semibold">Avaliar produto</a>
           {item.shortDescription && <p className="mt-3 text-sm leading-6 text-ink-700">{item.shortDescription}</p>}
@@ -436,15 +430,8 @@ export function ProductPage() {
           </button>
           )}
         </div>
-        <aside className="product-purchase min-w-0 rounded-3xl border border-blush-200 bg-white p-4 sm:p-5" aria-label="Compra">
-          <h2 className="text-lg font-semibold">Opções de compra</h2>
-          {home.data?.data.store.freeShippingMessage && (
-            <p className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2.5 text-sm font-semibold text-emerald-900">
-              <Truck size={18} className="shrink-0" aria-hidden />
-              <span>{home.data.data.store.freeShippingMessage}</span>
-            </p>
-          )}
-          <p className="mt-3 text-sm font-semibold text-magenta-700">{product.isPlaceholderData ? 'Consultando disponibilidade…' : stockLabel}</p>
+        <aside className="product-purchase min-w-0 rounded-2xl border border-blush-200 bg-white p-4 sm:p-5" aria-label="Opções de compra">
+          <p className="text-sm text-ink-700">{product.isPlaceholderData ? 'Consultando disponibilidade…' : stockLabel}</p>
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <div className="flex h-11 items-center rounded-full border border-blush-200">
               <button type="button" className="grid h-11 w-11 place-items-center text-lg text-ink-700 transition hover:bg-blush-100" aria-label="Diminuir quantidade" onClick={() => { setNotice(''); setQuantity((value) => Math.max(1, value - 1)); }}>−</button>
@@ -477,6 +464,12 @@ export function ProductPage() {
           </div>
 
           <div className="mt-3 empty:hidden lg:hidden"><SponsoredBanner compact banner={sponsored} /></div>
+          {home.data?.data.store.freeShippingMessage && (
+            <p className="mt-3 flex items-center gap-2 text-sm text-ink-700">
+              <Truck size={17} className="shrink-0 text-magenta-700" aria-hidden />
+              {home.data.data.store.freeShippingMessage}
+            </p>
+          )}
           <div className="mt-2 flex items-start gap-2.5 border-t border-blush-200 pt-4">
             <ShieldCheck size={19} className="mt-0.5 shrink-0 text-magenta-700" aria-hidden />
             <div>

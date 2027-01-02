@@ -3,10 +3,13 @@ import { orderWhatsappText } from '../../client/src/utils/order-whatsapp';
 import { writeReceipt } from '../../client/src/utils/print-order';
 
 describe('forma escolhida nos comprovantes', () => {
-  it.each([['pix', 'PIX'], ['cash', 'Dinheiro'], ['credit', 'Crédito'], ['debit', 'Débito']])('mantém %s no WhatsApp e na impressão sem exigir confirmação de pagamento', (paymentMethod, label) => {
+  it.each([
+    ['pix', 'PIX', undefined], ['cash', 'Dinheiro', undefined], ['credit', 'Crédito', undefined],
+    ['credit', 'Crédito em 3x com juros', 3], ['debit', 'Débito', undefined],
+  ] as const)('mantém %s no WhatsApp e na impressão sem exigir confirmação de pagamento', (paymentMethod, label, creditInstallments) => {
     const order = {
       orderNumber: 'TESTE-001', customerName: 'Cliente teste', customerEmail: 'teste@example.local', customerPhone: '',
-      createdAt: '2026-11-07T12:00:00.000Z', address: {}, orderStatus: 'AWAITING_PAYMENT', paymentMethod,
+      createdAt: '2026-11-07T12:00:00.000Z', address: {}, orderStatus: 'AWAITING_PAYMENT', paymentMethod, creditInstallments,
       subtotalCents: 1000, shippingCostCents: 0, totalCents: 1000,
       items: [{ id: 'item', name: 'Produto teste', quantity: 1, unitPriceCents: 1000, lineTotalCents: 1000 }],
     };
@@ -15,6 +18,7 @@ describe('forma escolhida nos comprovantes', () => {
     writeReceipt({ open() {}, write(value: string) { html = value; }, close() {} } as unknown as Document, order);
     expect(text).toContain(`Forma escolhida: ${label}`);
     expect(text).toContain('Pedido recebido');
+    if (creditInstallments === 3) expect(text).toContain('Total antes dos juros:');
     expect(html).toContain(`<strong>${label}</strong>`);
     expect(html).toContain('Aguardando pagamento');
   });

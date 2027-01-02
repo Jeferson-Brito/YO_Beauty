@@ -46,7 +46,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
           aria-pressed={isFavorite(product.id)}
           aria-label={isFavorite(product.id) ? `Remover ${product.name} dos favoritos` : `Favoritar ${product.name}`}
           onClick={() => toggleFavorite(product.id)}
-          className="favorite-button absolute top-1 right-1 z-10 grid h-10 w-10 place-items-center rounded-full bg-white/95 text-magenta-600 shadow-sm transition hover:scale-110 hover:bg-white"
+          className="favorite-button absolute top-1 right-1 z-10 grid h-11 w-11 place-items-center rounded-full bg-white/95 text-magenta-600 hover:bg-blush-50"
         >
           <Heart size={17} fill={isFavorite(product.id) ? 'currentColor' : 'none'} />
         </button>
@@ -58,18 +58,13 @@ export function ProductCard({ product }: { product: ProductCardData }) {
           </div>
         </Link>
       </div>
-      <p className="mt-3 truncate text-[11px] font-semibold tracking-[0.07em] text-ink-500 uppercase">{category?.name || 'Yo Beauty'}</p>
+      {category && <p className="mt-3 truncate text-xs text-ink-500">{category.name}</p>}
       <h3 className="mt-1 line-clamp-2 min-h-10 font-sans text-sm leading-5 font-semibold text-ink-900 sm:text-base sm:leading-5">
         <Link {...productLink} className="transition group-hover:text-magenta-600">{product.name}</Link>
       </h3>
       <CompactProductRating summary={rating} className="mt-1" />
       <p className="mt-2 min-h-4 text-xs text-ink-500 line-through">{onSale ? formatBRL(product.priceCents) : ''}</p>
-      <p className="mb-1 text-lg font-bold tracking-tight text-price sm:text-xl">{formatBRL(product.effectivePriceCents)}</p>
-      {onSale && discount > 0 ? (
-        <p className="mb-3 text-xs font-medium text-ink-700">Você economiza {formatBRL(product.priceCents - product.effectivePriceCents)}</p>
-      ) : (
-        <p className="mb-3 text-xs text-ink-500">{product.inStock ? 'Disponível para compra' : 'Indisponível no momento'}</p>
-      )}
+      <p className="mb-3 text-lg font-semibold tracking-tight text-price sm:text-xl">{formatBRL(product.effectivePriceCents)}</p>
       {product.inStock && product.variants?.length ? (
         <Link {...productLink} className="product-add btn-cart mt-auto text-center">Escolher opções</Link>
       ) : <button

@@ -1,7 +1,7 @@
 import { useToastFeedback } from '../components/feedback/Toast';
 import { AccountDetails } from './AccountDetails';
 import { orderStatusLabel } from '../utils/order-status';
-import { ArrowRight, ChevronRight, Eye, EyeOff, Heart, LogOut, Mail, Package, Search, ShieldCheck, ShoppingBag, Sparkles, UserRound } from 'lucide-react';
+import { ArrowRight, ChevronRight, Eye, EyeOff, Heart, LogOut, Mail, Package, Search, ShieldCheck, ShoppingBag, UserRound } from 'lucide-react';
 import { LineThumb } from '../components/catalog/LineThumb';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState, type ReactNode } from 'react';
@@ -79,7 +79,7 @@ export function LoginPage() {
   }
 
   return (
-    <AuthShell title="Que bom ter você de volta" subtitle="Entre para acompanhar seus pedidos, rever favoritos e deixar suas próximas escolhas sempre por perto.">
+    <AuthShell title="Entrar">
       <GoogleAuthButton onCredential={(credential) => void enterWithGoogle(credential)} onError={setError} />
       {error ? <p role="alert" className="mt-3 text-sm text-magenta-700">{error}</p> : null}
       <p className="my-4 text-center text-xs tracking-wide text-ink-500 uppercase">ou</p>
@@ -150,7 +150,7 @@ export function RegisterPage() {
   }
 
   return (
-    <AuthShell title="Crie sua conta" subtitle="Um espaço só seu para acompanhar pedidos, guardar favoritos e voltar aos produtos que ama.">
+    <AuthShell title="Criar conta">
       {error ? <p role="alert" className="mt-3 text-sm text-magenta-700">{error}</p> : null}
       <form className="space-y-4" onSubmit={form.handleSubmit(submit)} noValidate>
         <Field label="E-mail" error={form.formState.errors.email?.message}>
@@ -376,16 +376,12 @@ function OrdersPreview({ orders }: { orders: ReturnType<typeof useMyOrders> }) {
   );
 }
 
-function AuthShell({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
+function AuthShell({ title, children }: { title: string; children: ReactNode }) {
   return (
     <main className="store-wrap py-8 sm:py-12">
-      <div className="auth-layout mx-auto grid max-w-5xl overflow-hidden rounded-[2rem] border border-blush-200 bg-white lg:grid-cols-[.82fr_1fr]">
-        <div className="auth-story relative flex min-h-36 flex-col justify-between overflow-hidden bg-magenta-900 p-6 text-white sm:min-h-44 sm:p-8 lg:min-h-[620px] lg:p-10">
-          <Sparkles size={25} className="text-gold-300" strokeWidth={1.3} />
-          <div className="relative z-10 py-2 lg:py-12"><p className="text-[10px] tracking-[.18em] text-gold-300 uppercase">Beleza que acompanha você</p><h2 className="mt-2 font-sans text-3xl leading-tight sm:mt-4 sm:text-4xl lg:mt-5 lg:text-5xl">Seu cuidado.<br /><em>Seu momento.</em></h2><p className="mt-3 hidden max-w-xs text-sm leading-7 text-white/75 lg:block">Um espaço especial para acompanhar cada pedido e guardar tudo o que combina com você.</p></div>
-          <p className="relative z-10 hidden text-xs text-white/60 lg:block">Makes, cosméticos e acessórios · Yo Beauty</p>
-        </div>
-        <div className="auth-form-panel p-6 sm:p-10 lg:p-12"><p className="workspace-eyebrow mb-3">Bem-vinda à Yo Beauty</p><h1 className="type-title !text-4xl">{title}</h1><p className="mt-3 mb-7 text-sm leading-6 text-ink-500">{subtitle}</p>{children}</div>
+      <div className="mx-auto max-w-xl rounded-2xl border border-blush-200 bg-white p-5 sm:p-8">
+        <h1 className="type-title mb-6">{title}</h1>
+        {children}
       </div>
     </main>
   );

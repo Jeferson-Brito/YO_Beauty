@@ -69,13 +69,12 @@ export function PrimaryButton({ children, className = '', ...props }: ButtonHTML
   );
 }
 
-export function PageHeader({ title, hint, action }: { title: string; hint: string; action?: ReactNode }) {
+export function PageHeader({ title, hint, action }: { title: string; hint?: string; action?: ReactNode }) {
   return (
-    <div className="admin-page-heading mb-7 flex flex-wrap items-end justify-between gap-4">
+    <div className="admin-page-heading mb-5 flex flex-wrap items-end justify-between gap-4">
       <div>
-        <p className="workspace-eyebrow mb-2">Gestão da loja</p>
         <h1 className="admin-page-title">{title}</h1>
-        <p className="mt-3 max-w-xl text-sm leading-6 text-ink-500">{hint}</p>
+        {hint && <p className="mt-2 max-w-xl text-sm leading-6 text-ink-500">{hint}</p>}
       </div>
       {action}
     </div>
@@ -98,7 +97,7 @@ export function ItemButton({
       type="button"
       onClick={onClick}
       aria-pressed={selected}
-      className={`admin-item-button w-full rounded-xl border px-4 py-3 text-left transition ${selected ? 'border-blush-200 bg-blush-50 text-magenta-900' : 'border-transparent hover:border-blush-200 hover:bg-blush-50'}`}
+      className={`admin-item-button w-full rounded-lg border px-4 py-3 text-left ${selected ? 'border-magenta-400 bg-blush-50 text-magenta-900' : 'border-transparent hover:bg-blush-50'}`}
     >
       <span className="block text-sm font-medium">{title}</span>
       <span className="mt-1 block text-xs text-ink-500">{meta}</span>

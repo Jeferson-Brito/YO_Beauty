@@ -177,6 +177,8 @@ export const settingsWriteSchema = z.object({
   freeShippingMessage: z.string().trim().max(120),
   freeShippingThresholdCents: money,
   installmentMessage: z.string().trim().max(120),
+  creditMaxInstallments: z.number().int().min(1).max(24).optional(),
+  creditInterestBps: z.number().int().min(0).max(10_000).optional(),
   supportBarMessage: z.string().trim().max(120),
   businessHours: z.string().trim().max(120),
   footerNote: z.string().trim().max(180),

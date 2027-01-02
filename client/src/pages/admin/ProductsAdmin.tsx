@@ -277,22 +277,33 @@ function ProductForm({ product, photoError = '' }: { product?: AdminProduct; pho
   return (
     <div className="space-y-4">
       <Link to="/admin/produtos" className="text-link text-sm">Voltar para a lista</Link>
-      <section className="admin-panel rounded-[1.75rem] border border-blush-200 bg-white p-5 shadow-sm sm:p-6">
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
-
-          <div className="min-w-0 flex-1 text-center sm:text-left">
-            {product?.sku ? <p className="text-xs tracking-[0.14em] text-ink-500 uppercase">{product.sku}</p> : null}
-            <h1 className="mt-1 font-display text-4xl text-magenta-700">{draft.name.trim() || 'Novo produto'}</h1>
-            {draft.shortDescription.trim() ? <p className="mt-2 text-sm text-ink-500">{draft.shortDescription}</p> : null}
-            <div className="mt-3 flex flex-wrap items-center justify-center gap-2 sm:justify-start">
-              <StatusPill status={draft.status} />
-              {draft.featured ? <span className="rounded-full bg-blush-100 px-2.5 py-1 text-[11px] font-semibold tracking-wide text-magenta-700 uppercase">Destaque</span> : null}
-              {draft.isNewArrival ? <span className="rounded-full bg-gold-300/40 px-2.5 py-1 text-[11px] font-semibold tracking-wide text-gold-700 uppercase">Lançamento</span> : null}
-            </div>
+      <PageHeader title={draft.name.trim() || 'Novo produto'} action={
+        <button type="button" className="btn-cart w-auto px-6" disabled={saving} onClick={() => void save()}>
+          {saving ? 'Salvando…' : 'Salvar produto'}
+        </button>
+      } />
+      <Panel title="Identificação">
+        <div className="grid gap-4 md:grid-cols-2">
+          <Field label="Nome">
+            <TextInput value={draft.name} onChange={(event) => patch({ name: event.target.value })} />
+          </Field>
+          <Field label="Slug" hint="Deixe em branco para gerar a partir do nome.">
+            <TextInput value={draft.slug} onChange={(event) => patch({ slug: event.target.value })} />
+          </Field>
+          <div className="md:col-span-2">
+            <Field label="Descrição curta">
+              <TextInput value={draft.shortDescription} onChange={(event) => patch({ shortDescription: event.target.value })} />
+            </Field>
           </div>
-          <button type="button" className="btn-cart w-auto shrink-0 self-center px-6 sm:self-start" disabled={saving} onClick={() => void save()}>{saving ? 'Salvando...' : 'Salvar produto'}</button>
+          <div className="md:col-span-2">
+            <Field label="Descrição">
+              <Area value={draft.description} onChange={(event) => patch({ description: event.target.value })} />
+            </Field>
+          </div>
         </div>
-        <dl className="mt-6 grid grid-cols-2 gap-3 border-t border-blush-100 pt-5 sm:grid-cols-4">
+      </Panel>
+      <Panel title="Preço e estoque">
+        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <ProfileFact label="Preço">
             <TextInput value={draft.price} onChange={(event) => patch({ price: event.target.value })} placeholder="29,90" aria-label="Preço" />
             <span className="mt-2 block text-[11px] tracking-[0.12em] text-ink-500 uppercase">Promocional</span>
@@ -325,9 +336,9 @@ function ProductForm({ product, photoError = '' }: { product?: AdminProduct; pho
             </Select>
           </ProfileFact>
         </dl>
-      </section>
+      </Panel>
       {error ? <Notice>{error}</Notice> : null}
-      <Panel title="Imagens e opções">
+      <Panel title="Fotos e variações">
         <ProductMedia value={media} change={setMedia} busy={saving} />
         {hasOptions && (
           <section className="mt-6 border-t border-blush-100 pt-5" aria-label="Estoque por variação">
@@ -361,30 +372,8 @@ function ProductForm({ product, photoError = '' }: { product?: AdminProduct; pho
             ) : <p className="mt-2 text-sm text-ink-500">Todas as opções compartilham o saldo geral do produto.</p>}
           </section>
         )}
-        <button type="button" className="btn-cart mt-5 w-auto px-6" disabled={saving} onClick={() => void save()}>{saving ? 'Salvando…' : 'Salvar produto'}</button>
       </Panel>
       {saved ? <p className="text-sm text-ink-700">{saved}</p> : null}
-      <p className="pt-2 text-xs tracking-[0.14em] text-ink-500 uppercase">Informações complementares</p>
-      <Panel title="Identificação">
-        <div className="grid gap-4 md:grid-cols-2">
-          <Field label="Nome">
-            <TextInput value={draft.name} onChange={(event) => patch({ name: event.target.value })} />
-          </Field>
-          <Field label="Slug" hint="Deixe em branco para gerar a partir do nome.">
-            <TextInput value={draft.slug} onChange={(event) => patch({ slug: event.target.value })} />
-          </Field>
-          <div className="md:col-span-2">
-            <Field label="Descrição curta">
-              <TextInput value={draft.shortDescription} onChange={(event) => patch({ shortDescription: event.target.value })} />
-            </Field>
-          </div>
-          <div className="md:col-span-2">
-            <Field label="Descrição">
-              <Area value={draft.description} onChange={(event) => patch({ description: event.target.value })} />
-            </Field>
-          </div>
-        </div>
-      </Panel>
       <Panel title="Destaque e lançamento">
         <div className="flex flex-wrap gap-4">
           <Check label="Produto em destaque" checked={draft.featured} onChange={(featured) => patch({ featured })} />

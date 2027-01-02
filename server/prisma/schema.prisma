@@ -288,6 +288,8 @@ model StoreSettings {
   freeShippingMessage        String   @default("")
   freeShippingThresholdCents Int      @default(0)
   installmentMessage         String   @default("")
+  creditMaxInstallments      Int      @default(3)
+  creditInterestBps          Int      @default(0)
   supportBarMessage          String   @default("")
   businessHours              String   @default("")
   footerNote                 String   @default("")
@@ -345,6 +347,8 @@ model Order {
   paymentStatus           PaymentStatus @default(PENDING)
   orderStatus             OrderStatus   @default(CONFIRMED)
   paymentMethod           String        @default("")
+  creditInstallments      Int?
+  creditInterestCents     Int           @default(0)
   createdAt               DateTime      @default(now())
   updatedAt               DateTime      @updatedAt
 

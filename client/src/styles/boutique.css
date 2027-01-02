@@ -11,15 +11,11 @@
 .storefront { background: var(--paper); }
 .search-shortcuts { display:none; }
 @media (min-width:1024px) {
-  .storefront .store-header:not(.is-compact) .header-main { grid-template-columns: 19% 1fr 26%; gap:2%; padding-block:17px; }
-  .store-header:not(.is-compact) .header-main > a { grid-column:1; justify-self:start; }
-  .store-header:not(.is-compact) .header-search { grid-column:2; grid-row:1; }
   .store-header:not(.is-compact) .header-search input { max-width:none; font-size:14px; }
   .store-header:not(.is-compact) .header-search input:placeholder-shown { padding-right:180px; }
   .search-shortcuts { display:flex; position:absolute; top:50%; right:9px; transform:translateY(-50%); gap:6px; }
   .search-shortcuts a { background:var(--color-blush-100); padding:6px 10px; color:var(--wine); border-radius:20px; font-size:11px; }
   .search-shortcuts a:hover { background:var(--color-blush-200); }
-  .store-header:not(.is-compact) .header-categories { padding-block:12px 14px; border-top:1px solid var(--color-blush-100); gap:clamp(12px,2vw,32px); }
   .header-categories .nav-link { color:var(--color-ink-900); font-size:14px; white-space:nowrap; }
 }
 .boutique .hero-scene { background: radial-gradient(ellipse at 80% 30%, var(--color-magenta-500), transparent 65%),var(--wine); border-radius:20px; }
@@ -68,7 +64,6 @@
   .boutique .benefits-strip span,.category-shelf > a { font-size:11px; }
   .section-intro { font-size:12px; }
   .collection-tabs button { padding:7px 10px; font-size:12px; }
-  .storefront .store-header:not(.is-compact) .header-logo { width:118px; height:40px; }
   .product-card .product-add { font-size:12px; line-height:1.25; }
 }
 

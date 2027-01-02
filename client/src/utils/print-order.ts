@@ -1,7 +1,7 @@
 import { orderStatusLabel } from './order-status';
 import { formatPostalCode } from './cep';
 import { formatBRL } from './money';
-import { paymentMethodLabel } from './order-whatsapp';
+import { installmentLabel, paymentMethodLabel } from './order-whatsapp';
 
 export type PrintableOrder = {
   orderNumber: string;
@@ -14,6 +14,8 @@ export type PrintableOrder = {
   discountAmountCents?: number;
   totalCents: number;
   paymentMethod?: string;
+  creditInstallments?: number | null;
+  creditInterestCents?: number;
   orderStatus: string;
   address: {
     street?: string;
@@ -49,7 +51,7 @@ function receiptHtml(order: PrintableOrder) {
   const street = [address.street?.trim(), address.number?.trim()].filter(Boolean).join(', ');
   const place = [address.city?.trim(), address.state?.trim()].filter(Boolean).join('/');
   const postal = formatPostalCode(address.postalCode);
-  const payment = paymentMethodLabel(order.paymentMethod) || 'Não informado';
+  const payment = paymentMethodLabel(order.paymentMethod, order.creditInstallments, order.creditInterestCents) || 'Não informado';
   const items = order.items
     .map((item) => {
       const sku = item.sku ? `<div class="sku">${escapeHtml(item.sku)}</div>` : '';
@@ -100,9 +102,11 @@ function receiptHtml(order: PrintableOrder) {
   ${line('Subtotal', formatBRL(order.subtotalCents ?? order.totalCents))}
   ${line('Frete', freight)}
   ${discount}
+  ${order.creditInterestCents ? line('Juros', formatBRL(order.creditInterestCents)) : ''}
   ${line('Total', formatBRL(order.totalCents))}
   <div class="rule"></div>
   ${line('Pagamento', payment)}
+  ${order.creditInstallments ? line('Parcelas', installmentLabel(order.creditInstallments, order.totalCents)) : ''}
   <div>${escapeHtml(orderStatusLabel[order.orderStatus] ?? order.orderStatus)}</div>
   <div class="rule"></div>
   <p class="center">Obrigada pela compra</p>

@@ -107,7 +107,7 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Visão geral" hint="Um olhar sobre seus pedidos, clientes e os resultados da loja." action={<Link to="/admin/produtos/novo" className="btn-cart w-auto gap-2 px-5"><Package size={15} /> Novo produto</Link>} />
+      <PageHeader title="Visão geral" action={<Link to="/admin/produtos/novo" className="btn-cart w-auto gap-2 px-5"><Package size={15} aria-hidden /> Novo produto</Link>} />
       <nav aria-label="Filas de pedidos" className="mb-5 grid grid-cols-2 gap-2 lg:grid-cols-4">
         {orderQueues.map(queue => (
           <Link key={queue.status} to={`/admin/pedidos?status=${queue.status}`} className="admin-secondary-button min-h-11 justify-center text-center">{queue.label}</Link>

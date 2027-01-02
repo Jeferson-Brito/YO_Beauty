@@ -1,5 +1,5 @@
 import { useToastFeedback, notify } from '../components/feedback/Toast';
-import { isOrderAwaitingPayment, orderStatusLabel, reservationDeadline } from '../utils/order-status';
+import { isOrderAwaitingPayment, reservationDeadline } from '../utils/order-status';
 import { OrderProgress } from '../components/orders/OrderProgress';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
@@ -12,7 +12,7 @@ import { track } from '../services/analytics';
 import type { DataResponse } from '../types/catalog';
 import { formatCep, formatPostalCode, lookupCep } from '../utils/cep';
 import { formatBRL } from '../utils/money';
-import { DEFAULT_STORE_WHATSAPP, enabledPaymentMethods, orderWhatsappHref, paymentMethodLabel, showWhatsapp, type PaymentMethodId } from '../utils/order-whatsapp';
+import { DEFAULT_STORE_WHATSAPP, enabledPaymentMethods, installmentLabel, orderWhatsappHref, paymentMethodLabel, showWhatsapp, type PaymentMethodId } from '../utils/order-whatsapp';
 
 const states = ['AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO'];
 
@@ -35,6 +35,8 @@ type StoreOrder = {
   shippingCostCents: number;
   totalCents: number;
   paymentMethod: string;
+  creditInstallments?: number | null;
+  creditInterestCents?: number;
   orderStatus: string;
   reservationExpiresAt?: string | null;
   reservationExpiredAt?: string | null;
@@ -61,6 +63,7 @@ export function CheckoutPage() {
   useToastFeedback(error, 'warning');
   const [pending, setPending] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethodId | ''>('');
+  const [creditInstallments, setCreditInstallments] = useState(1);
   const [cepStatus, setCepStatus] = useState('');
   const checkoutTracked = useRef(false);
   const cepRequest = useRef(0);
@@ -98,6 +101,12 @@ export function CheckoutPage() {
     );
   }
   const quoted = quote.data?.data;
+  const maxInstallments = home.data?.data.store.creditMaxInstallments ?? 3;
+  const interestBps = home.data?.data.store.creditInterestBps ?? 0;
+  const selectedInstallments = Math.min(creditInstallments, maxInstallments);
+  const baseTotal = quoted?.totalCents ?? 0;
+  const interestFor = (count: number) => count > 1 ? Math.round(baseTotal * interestBps / 10_000) : 0;
+  const interest = paymentMethod === 'credit' ? interestFor(selectedInstallments) : 0;
 
   function update(field: keyof typeof form, value: string) {
     setForm((current) => ({ ...current, [field]: value }));
@@ -140,6 +149,7 @@ export function CheckoutPage() {
   }
 
   async function confirm() {
+    if (pending || !quoted?.ready) return;
     if (!paymentMethod) {
       setError('Escolha a forma de pagamento.');
       return;
@@ -152,6 +162,7 @@ export function CheckoutPage() {
         items: cart.map((line) => ({ productId: line.productId ?? line.id, selection: line.selection, quantity: line.quantity })),
         phone: form.phone,
         paymentMethod,
+        ...(paymentMethod === 'credit' ? { creditInstallments: selectedInstallments, expectedCreditTotalCents: baseTotal + interest } : {}),
         address: {
           recipientName: form.recipientName,
           postalCode: form.postalCode,
@@ -176,6 +187,8 @@ export function CheckoutPage() {
     } catch (caught) {
       popup?.close();
       setError(caught instanceof ApiError ? caught.message : 'Não foi possível registrar o pedido.');
+      void home.refetch();
+      void quote.refetch();
     } finally {
       setPending(false);
     }
@@ -185,8 +198,9 @@ export function CheckoutPage() {
 
   return (
     <main className="store-wrap grid items-start gap-8 py-8 sm:py-10 lg:grid-cols-[minmax(0,1.1fr)_minmax(280px,0.9fr)]">
-      <section className="rounded-3xl border border-blush-200 bg-white p-4 sm:p-6">
-        <h1 className="type-title">Entrega</h1>
+      <h1 className="type-title lg:col-span-2">Finalizar pedido</h1>
+      <form id="checkout-delivery" onSubmit={event => { event.preventDefault(); void confirm(); }} className="rounded-2xl border border-blush-200 bg-white p-4 sm:p-6">
+        <h2 className="type-section">Entrega</h2>
         <div className="mt-3 rounded-xl border border-blush-200 bg-blush-50 p-3 lg:hidden" aria-live="polite">
           <div className="flex flex-wrap justify-between gap-x-3 text-sm font-semibold">
             <span>Subtotal dos produtos</span>
@@ -196,35 +210,31 @@ export function CheckoutPage() {
         </div>
         {!user && (
           <div className="my-4 rounded-2xl bg-blush-50 p-4 text-sm leading-6 text-ink-700">
-            <p className="font-semibold text-ink-900">Você pode comprar sem criar uma conta.</p>
-            <p>O pedido ficará visível apenas neste navegador. Para acompanhar em outros dispositivos, <Link className="text-link font-semibold underline" to="/login?next=/checkout">entre antes de comprar</Link>.</p>
+            <p>Você pode comprar como visitante e gerar um link para acompanhar o pedido. <Link className="text-link underline" to="/login?next=/checkout">Entrar na conta</Link></p>
           </div>
         )}
-        <div className="mt-4 rounded-2xl border border-blush-200 bg-blush-50 p-4 text-sm leading-6 text-ink-700">
-          <p className="font-semibold text-ink-900">Como funciona o pagamento</p>
-          <p>Esta etapa registra seu pedido. Nenhuma cobrança acontece no site. Depois, você confirma os detalhes e combina o pagamento com a loja pelo WhatsApp.</p>
-        </div>
-        <p className="mt-4 text-sm text-ink-500">Digite o CEP para preencher a rua, o bairro, a cidade e a UF.</p>
         <div className="mt-6 grid gap-3 sm:grid-cols-2">
-          <label className="text-sm sm:col-span-2">Quem recebe<input className="field mt-1" autoComplete="name" required value={form.recipientName} onChange={(event) => update('recipientName', event.target.value)} /></label>
-          <label className="text-sm">Telefone<input className="field mt-1" type="tel" inputMode="tel" autoComplete="tel" required placeholder="(00) 00000-0000" value={form.phone} onChange={(event) => update('phone', event.target.value)} /></label>
+          <label className="text-sm sm:col-span-2">Quem recebe<input className="field mt-1" autoComplete="name" required minLength={2} value={form.recipientName} onChange={(event) => update('recipientName', event.target.value)} /></label>
+          <label className="text-sm">Telefone<input className="field mt-1" type="tel" inputMode="tel" autoComplete="tel" required minLength={8} placeholder="(00) 00000-0000" value={form.phone} onChange={(event) => update('phone', event.target.value)} /></label>
           <label className="text-sm">CEP
             <input
               className="field mt-1"
               inputMode="numeric"
               autoComplete="postal-code"
+              required
+              pattern="[0-9]{5}-?[0-9]{3}"
               value={form.postalCode}
               onChange={(event) => onCep(event.target.value)}
               placeholder="00000-000"
-              aria-describedby="cep-status"
+              aria-describedby={cepStatus ? 'cep-status' : undefined}
             />
           </label>
           {cepStatus ? <p id="cep-status" className="text-sm text-magenta-700 sm:col-span-2" aria-live="polite">{cepStatus}</p> : null}
-          <label className="text-sm sm:col-span-2">Rua<input className="field mt-1" value={form.street} onChange={(event) => update('street', event.target.value)} /></label>
-          <label className="text-sm">Número<input ref={numberRef} className="field mt-1" value={form.number} onChange={(event) => update('number', event.target.value)} /></label>
+          <label className="text-sm sm:col-span-2">Rua<input className="field mt-1" required minLength={2} autoComplete="address-line1" value={form.street} onChange={(event) => update('street', event.target.value)} /></label>
+          <label className="text-sm">Número<input ref={numberRef} className="field mt-1" required value={form.number} onChange={(event) => update('number', event.target.value)} /></label>
           <label className="text-sm">Complemento<input className="field mt-1" value={form.complement} onChange={(event) => update('complement', event.target.value)} /></label>
-          <label className="text-sm">Bairro<input className="field mt-1" value={form.neighborhood} onChange={(event) => update('neighborhood', event.target.value)} /></label>
-          <label className="text-sm">Cidade<input className="field mt-1" value={form.city} onChange={(event) => update('city', event.target.value)} /></label>
+          <label className="text-sm">Bairro<input className="field mt-1" required minLength={2} value={form.neighborhood} onChange={(event) => update('neighborhood', event.target.value)} /></label>
+          <label className="text-sm">Cidade<input className="field mt-1" required minLength={2} autoComplete="address-level2" value={form.city} onChange={(event) => update('city', event.target.value)} /></label>
           <label className="text-sm">UF
             <select className="field mt-1 rounded-2xl bg-white" value={form.state} onChange={(event) => update('state', event.target.value)}>
               {states.map((state) => <option key={state}>{state}</option>)}
@@ -233,29 +243,39 @@ export function CheckoutPage() {
         </div>
         <fieldset className="mt-6">
           <legend className="text-sm font-medium">Forma de pagamento</legend>
-          <p className="mt-1 text-sm text-ink-500">Escolha a forma de pagamento que vai aparecer no seu pedido.</p>
           <div className="mt-3 flex flex-wrap gap-2">
             {enabledPaymentMethods(home.data?.data.store.paymentMethods).map((method) => (
               <label
                 key={method.id}
-                className={`cursor-pointer rounded-full border px-4 py-2 text-sm transition ${paymentMethod === method.id ? 'border-magenta-600 bg-magenta-600 text-white hover:bg-magenta-700' : 'border-blush-200 bg-white text-ink-700 hover:border-magenta-400 hover:text-magenta-700'}`}
+                className={`cursor-pointer rounded-full border px-4 py-2 text-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 ${paymentMethod === method.id ? 'border-magenta-700 bg-magenta-700 text-white' : 'border-blush-200 bg-white text-ink-700 hover:border-magenta-400'}`}
               >
                 <input
                   className="sr-only"
                   type="radio"
+                  required
                   name="payment-method"
                   value={method.id}
                   checked={paymentMethod === method.id}
-                  onChange={() => setPaymentMethod(method.id)}
+                  onChange={() => { setPaymentMethod(method.id); setCreditInstallments(1); }}
                 />
                 {method.label}
               </label>
             ))}
           </div>
         </fieldset>
-      </section>
-      <aside className="h-fit rounded-3xl border border-blush-200 bg-white p-5 lg:sticky lg:top-[var(--store-header-offset,196px)]">
-        <h2 className="type-section">Resumo</h2>
+        {paymentMethod === 'credit' && (
+          <label className="mt-4 block max-w-xs text-sm">Parcelas do cartão de crédito
+            <select className="field mt-1" value={selectedInstallments} onChange={event => setCreditInstallments(Number(event.target.value))}>
+              {Array.from({ length: maxInstallments }, (_, index) => {
+                const count = index + 1;
+                return <option key={count} value={count}>{quoted ? installmentLabel(count, baseTotal + interestFor(count)) : `${count}x`}</option>;
+              })}
+            </select>
+          </label>
+        )}
+      </form>
+      <aside className="h-fit rounded-2xl border border-blush-200 bg-white p-5 lg:sticky lg:top-[var(--store-header-offset,196px)]">
+        <h2 className="type-section">Resumo do pedido</h2>
         <ul className="mt-4 space-y-3">
           {quoted?.lines.map((line) => (
             <li key={line.lineId} className="flex items-center gap-3">
@@ -273,10 +293,11 @@ export function CheckoutPage() {
           ))}
         </ul>
         <p className="mt-4 text-sm text-ink-500">{quoted?.shippingLabel}</p>
-        <p className="mt-2 text-lg font-semibold text-price">Total {quoted ? formatBRL(quoted.totalCents) : '...'}</p>
-        <p className="mt-3 rounded-xl bg-blush-50 p-3 text-xs leading-5 text-ink-700">Ao confirmar, o pedido fica registrado. O pagamento é combinado com a loja pelo WhatsApp. Se a aba não abrir, você ainda poderá acessar a conversa na próxima tela.</p>
-        {error ? <p className="mt-3 text-sm text-magenta-700">{error}</p> : null}
-        <button type="button" className="btn-cart mt-4" disabled={pending || !quoted?.ready || !paymentMethod} onClick={() => void confirm()}>
+        {interest > 0 && <p className="mt-2 text-sm">Juros do parcelamento {formatBRL(interest)}</p>}
+        <p className="mt-2 text-lg font-semibold text-price">Total {quoted ? formatBRL(baseTotal + interest) : '…'}</p>
+        {paymentMethod && <p className="mt-2 text-sm">{paymentMethodLabel(paymentMethod, selectedInstallments, interest)}</p>}
+        <p className="mt-3 text-sm text-ink-700">Após registrar o pedido, combine o pagamento com a loja pelo WhatsApp.</p>
+        <button type="submit" form="checkout-delivery" className="btn-cart mt-4" disabled={pending || !quoted?.ready}>
           {pending ? 'Registrando pedido...' : 'Confirmar e abrir WhatsApp'}
         </button>
       </aside>
@@ -303,8 +324,17 @@ export function OrderPage() {
     refetchInterval: query => query.state.data?.data.orderStatus === 'AWAITING_PAYMENT' ? 15_000 : false,
   });
   const data = order.data?.data;
-  if (authLoading || order.isLoading) return <main className="store-wrap py-16">Carregando pedido...</main>;
-  if (!data) return <main className="store-wrap py-16">Pedido não encontrado.</main>;
+  if (authLoading || order.isLoading) return <main className="store-wrap py-16" role="status">Carregando pedido…</main>;
+  if (!data) {
+    const inaccessible = order.error instanceof ApiError && [401, 404].includes(order.error.status);
+    return (
+      <main className="store-wrap py-16">
+        <h1 className="type-title">{inaccessible ? 'Pedido não encontrado' : 'Não foi possível carregar o pedido'}</h1>
+        {inaccessible ? <Link to="/pedidos" className="page-button mt-4 inline-flex">Ver meus pedidos</Link>
+          : <button type="button" className="page-button mt-4" onClick={() => void order.refetch()}>Tentar novamente</button>}
+      </main>
+    );
+  }
 
   const address = data.address;
   const postal = formatPostalCode(address.postalCode);
@@ -313,7 +343,7 @@ export function OrderPage() {
     home.data?.data.store.whatsappNumber || DEFAULT_STORE_WHATSAPP,
     home.data?.data.store.freeShippingThresholdCents ?? 0,
   );
-  const method = paymentMethodLabel(data.paymentMethod);
+  const method = paymentMethodLabel(data.paymentMethod, data.creditInstallments, data.creditInterestCents);
   const awaitingPayment = isOrderAwaitingPayment(data.orderStatus);
   const currentTrackingLink = trackingLink.includes(`/acompanhar-pedido/${data.id}#`) ? trackingLink : '';
 
@@ -334,11 +364,10 @@ export function OrderPage() {
       <h1 className="type-title">{data.reservationExpiredAt ? 'Reserva expirada' : data.orderStatus === 'CANCELLED' ? 'Pedido cancelado' : 'Acompanhe seu pedido'}</h1>
       <div className="mt-6 rounded-3xl border border-blush-200 bg-white p-4 sm:p-6">
         <p className="text-ink-700">Número {data.orderNumber}</p>
-        <p className="mt-1 text-sm text-ink-500">{orderStatusLabel[data.orderStatus] ?? data.orderStatus}</p>
         <OrderProgress status={data.orderStatus} />
         {awaitingPayment ? (
           <>
-            <p className="mt-4 text-sm leading-6 text-ink-700">O pedido foi registrado. O pagamento ainda precisa ser combinado com a loja. Envie os detalhes pelo WhatsApp para continuar.</p>
+            {!data.reservationExpiresAt && <p className="mt-4 text-sm text-ink-700">Combine o pagamento com a loja.</p>}
             {data.reservationExpiresAt && <p className="mt-2 text-sm text-ink-700">Itens reservados até {reservationDeadline(data.reservationExpiresAt)}. A loja precisa confirmar o pagamento até esse horário.</p>}
             {whatsapp ? <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="btn-cart mt-4 inline-flex w-full gap-2 sm:w-auto">Abrir pedido no WhatsApp</a> : <p className="mt-4 text-sm text-ink-500">O pedido foi registrado. A loja entrará em contato para combinar o pagamento.</p>}
           </>
@@ -385,6 +414,7 @@ export function OrderPage() {
           {postal ? <p>CEP {postal}</p> : null}
           {data.customerPhone ? <p>{data.customerPhone}</p> : null}
           {method ? <p className="mt-2">Pagamento escolhido: {method}</p> : null}
+          {data.creditInstallments && <p>{installmentLabel(data.creditInstallments, data.totalCents)}</p>}
         </div>
         {awaitingPayment ? <div className="mt-6 border-t border-blush-100 pt-5">
           {confirmCancel ? <div><p className="text-sm text-ink-700">Deseja cancelar este pedido? Os itens serão devolvidos ao estoque.</p><div className="mt-3 flex flex-wrap gap-3"><button type="button" className="page-button" disabled={cancelling} onClick={async () => {

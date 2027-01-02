@@ -4,9 +4,8 @@ export function NotFoundPage() {
   return (
     <main className="store-wrap py-20 text-center">
       <h1 className="type-title">Página não encontrada</h1>
-      <p className="mt-3 text-sm text-ink-500">O endereço não corresponde a uma página da loja.</p>
       <Link to="/" className="btn-cart mx-auto mt-6 max-w-xs">
-        Voltar ao início
+        Voltar à loja
       </Link>
     </main>
   );

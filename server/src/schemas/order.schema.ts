@@ -20,6 +20,8 @@ export const checkoutSchema = quoteSchema.extend({
   paymentMethod: z.enum(['cash', 'pix', 'credit', 'debit'], {
     errorMap: () => ({ message: 'Escolha a forma de pagamento.' }),
   }),
+  creditInstallments: z.number().int().min(1).max(24).optional(),
+  expectedCreditTotalCents: z.number().int().nonnegative().optional(),
   address: z.object({
     recipientName: z.string().trim().min(2).max(80),
     postalCode: z.string().trim().regex(/^\d{5}-?\d{3}$/, 'Informe o CEP com 8 números.'),
@@ -35,6 +37,8 @@ export const checkoutSchema = quoteSchema.extend({
       .transform((value) => value.toUpperCase())
       .refine((value) => states.has(value), 'Informe a UF.'),
   }),
+}).refine(input => input.paymentMethod === 'credit' || (input.creditInstallments === undefined && input.expectedCreditTotalCents === undefined), {
+  path: ['creditInstallments'], message: 'Parcelas estão disponíveis apenas no cartão de crédito.',
 });
 
 export const orderListSchema = z.object({

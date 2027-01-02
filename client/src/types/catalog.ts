@@ -30,6 +30,8 @@ export type StoreSettings = {
   freeShippingMessage: string;
   freeShippingThresholdCents: number;
   installmentMessage: string;
+  creditMaxInstallments: number;
+  creditInterestBps: number;
   supportBarMessage: string;
   businessHours: string;
   footerNote: string;

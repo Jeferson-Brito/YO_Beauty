@@ -101,6 +101,8 @@ export function toPublicSettings(settings: StoreSettings) {
     freeShippingMessage: settings.freeShippingMessage,
     freeShippingThresholdCents: settings.freeShippingThresholdCents,
     installmentMessage: settings.installmentMessage,
+    creditMaxInstallments: settings.creditMaxInstallments,
+    creditInterestBps: settings.creditInterestBps,
     supportBarMessage: settings.supportBarMessage,
     businessHours: settings.businessHours,
     footerNote: settings.footerNote,

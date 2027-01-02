@@ -326,7 +326,7 @@ async function ensureSettings() {
     contactPhone: '',
     freeShippingMessage: 'Frete grátis a partir de R$ 199,00',
     freeShippingThresholdCents: 19900,
-    installmentMessage: 'Parcele em até 12x no cartão',
+    installmentMessage: '',
     supportBarMessage: 'Atendimento via WhatsApp',
     businessHours: 'Segunda a sábado, das 8h às 18h',
     footerNote: 'Obrigada por fazer parte da nossa história!',

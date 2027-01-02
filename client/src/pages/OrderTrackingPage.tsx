@@ -3,7 +3,7 @@ import { Link, useLocation, useParams } from 'react-router-dom';
 import { OrderProgress } from '../components/orders/OrderProgress';
 import { ApiError, apiSend } from '../services/api';
 import type { DataResponse } from '../types/catalog';
-import { orderStatusLabel, reservationDeadline } from '../utils/order-status';
+import { reservationDeadline } from '../utils/order-status';
 
 type TrackedOrder = { orderNumber: string; orderStatus: string; createdAt: string; reservationExpiresAt?: string | null; reservationExpiredAt?: string | null };
 
@@ -30,7 +30,7 @@ export function OrderTrackingPage() {
         {order ? (
           <>
             <p className="font-medium">Pedido {order.orderNumber}</p>
-            <p className="mt-1 text-sm text-ink-500">{order.reservationExpiredAt ? 'Reserva expirada' : orderStatusLabel[order.orderStatus]}</p>
+            {order.orderStatus === 'CANCELLED' && <p className="mt-1 text-sm text-ink-700">{order.reservationExpiredAt ? 'Reserva expirada' : 'Pedido cancelado'}</p>}
             {order.orderStatus === 'AWAITING_PAYMENT' && order.reservationExpiresAt &&
               <p className="mt-2 text-sm">Itens reservados até {reservationDeadline(order.reservationExpiresAt)}.</p>}
             <OrderProgress status={order.orderStatus} />

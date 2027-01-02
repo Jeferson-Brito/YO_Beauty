@@ -1,6 +1,6 @@
 import { notify, useToastFeedback } from '../../components/feedback/Toast';
 import { orderNextAction, orderQueues, orderStatusLabel, reservationDeadline } from '../../utils/order-status';
-import { ChevronDown, ClipboardList, Search } from 'lucide-react';
+import { ChevronDown, Search } from 'lucide-react';
 import { Pagination } from '../../components/catalog/Pagination';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -8,7 +8,7 @@ import { useSearchParams } from 'react-router-dom';
 import { ApiError, apiGet, apiSend } from '../../services/api';
 import type { DataResponse, ListResponse } from '../../types/catalog';
 import { formatBRL } from '../../utils/money';
-import { paymentMethodLabel } from '../../utils/order-whatsapp';
+import { installmentLabel, paymentMethodLabel } from '../../utils/order-whatsapp';
 import { printOrder } from '../../utils/print-order';
 import { LineThumb } from '../../components/catalog/LineThumb';
 import { Notice, PageHeader } from './ui';
@@ -24,6 +24,8 @@ type AdminOrder = {
   shippingCostCents?: number;
   discountAmountCents?: number;
   paymentMethod: string;
+  creditInstallments?: number | null;
+  creditInterestCents?: number;
   orderStatus: string;
   reservationExpiresAt?: string | null;
   reservationExpiredAt?: string | null;
@@ -104,7 +106,7 @@ export function OrdersPage() {
 
   return (
     <div>
-      <PageHeader title="Pedidos" hint="Acompanhe os pedidos, confira os detalhes e organize o atendimento." />
+      <PageHeader title="Pedidos" />
       <div className="mb-5 grid grid-cols-2 gap-2 lg:grid-cols-4" role="group" aria-label="Filas de trabalho">
         {orderQueues.map(queue => (
           <button type="button" key={queue.status} className={`min-h-11 rounded-xl border px-3 py-2 text-sm ${status === queue.status ? 'border-magenta-400 bg-blush-100 text-magenta-700' : 'border-blush-200 bg-white hover:bg-blush-50'}`}
@@ -173,7 +175,8 @@ export function OrdersPage() {
                           <br />
                           {order.address.postalCode}
                         </p>
-                        <p className="mt-3 text-ink-500">Pagamento: {paymentMethodLabel(order.paymentMethod) || 'ainda não informado'}</p>
+                        <p className="mt-3 text-ink-500">Pagamento: {paymentMethodLabel(order.paymentMethod, order.creditInstallments, order.creditInterestCents) || 'ainda não informado'}</p>
+                        {order.creditInstallments && <p className="text-ink-700">{installmentLabel(order.creditInstallments, order.totalCents)}</p>}
                         <p className="text-ink-500">Situação: {orderStatusLabel[order.orderStatus] ?? order.orderStatus}</p>
                         {order.reservationExpiredAt ? <p className="mt-1 text-sm text-ink-700">Reserva expirada em {reservationDeadline(order.reservationExpiredAt)}. Estoque liberado.</p>
                           : order.reservationExpiresAt && order.orderStatus === 'AWAITING_PAYMENT' ?
@@ -185,7 +188,7 @@ export function OrdersPage() {
                         )}
                         <button
                           type="button"
-                          className="btn-cart mt-4"
+                          className="admin-secondary-button mt-4 w-full"
                           onClick={() => {
                             const opened = printOrder(order);
                             if (!opened) setError('O navegador bloqueou a impressão. Permita janelas deste site e tente de novo.');
@@ -208,7 +211,14 @@ export function OrdersPage() {
             </article>
           );
         })}
-        {orders.data && list.length === 0 ? <div className="admin-chart-empty !min-h-64"><ClipboardList size={32} strokeWidth={1.25} /><h2 className="mt-4 text-base font-semibold text-ink-900">Tudo pronto para o próximo pedido</h2><p className="mt-2 text-sm text-ink-500">Os pedidos recebidos na loja aparecerão aqui.</p></div> : null}
+        {orders.data && list.length === 0 && (
+          <section className="rounded-xl border border-blush-200 bg-white p-6">
+            <h2 className="font-semibold">{status !== 'ALL' || query || startDate || endDate ? 'Nenhum pedido neste filtro' : 'Nenhum pedido recebido'}</h2>
+            {(status !== 'ALL' || query || startDate || endDate) && <button type="button" className="text-link mt-3" onClick={() => {
+              filterStatus('ALL'); setSearchInput(''); setQuery(''); setStartDate(''); setEndDate('');
+            }}>Limpar filtros</button>}
+          </section>
+        )}
       </div>
       <Pagination page={page} pageCount={orders.data?.meta?.pageCount ?? 1} onPage={(next) => { setPage(next); window.scrollTo({ top: 0, behavior: 'instant' }); }} />
     </div>

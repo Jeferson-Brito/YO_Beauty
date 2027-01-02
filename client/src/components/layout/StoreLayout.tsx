@@ -1,6 +1,6 @@
 import { useIsFetching, useQuery } from '@tanstack/react-query';
 import { Banknote, ChevronRight, Package, Sparkles, Tag, House, LayoutGrid, ChevronDown, CreditCard, Heart, Menu, Search, ShoppingBag, UserRound, X } from 'lucide-react';
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { BrandArt } from '../visuals/BrandArt';
 import { useHome, useShop } from '../../context/ShopContext';
@@ -81,9 +81,7 @@ export function StoreLayout() {
   return (
     <>
     {store && storefront && <div ref={storefrontRef} inert={showLoader} className="storefront flex min-h-screen flex-col bg-blush-50">
-      <div className="sticky top-0 z-30 shadow-sm" style={{ overflowAnchor: 'none' }}>
-        <SiteHeader categories={storefront.menuCategories} />
-      </div>
+      <SiteHeader categories={storefront.menuCategories} />
       <div ref={contentRef} key={location.pathname} className="page-enter flex-1">
         <Outlet />
       </div>
@@ -126,10 +124,7 @@ function SiteHeader({ categories }: { categories: { name: string; slug: string }
   const menuRef = useRef<HTMLDialogElement>(null);
   const headerRef = useRef<HTMLElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
-  const logoLink = useRef<HTMLAnchorElement>(null);
-  const headerActions = useRef<HTMLDivElement>(null);
-  const previousPositions = useRef<DOMRect[]>([]);
-  const movement = useRef<Animation[]>([]);
+  const categoryMenuRef = useRef<HTMLDivElement>(null);
   const compact = scrolled;
   const categoryLinks = categories.filter((category) => category.slug !== 'lancamentos' && category.slug !== 'promocoes');
   const onCategoryPage = location.pathname.startsWith('/categoria/') || location.pathname === '/produtos';
@@ -142,38 +137,19 @@ function SiteHeader({ categories }: { categories: { name: string; slug: string }
   });
 
   useEffect(() => {
-    let compactNow = false;
+    let compactNow = window.scrollY > 160;
+    setScrolled(compactNow);
     const onScroll = () => {
       const y = window.scrollY;
-      const next = compactNow ? y > 48 : y > 160;
+      const next = compactNow ? y > 88 : y > 160;
       if (next === compactNow) return;
       compactNow = next;
-      previousPositions.current = [logoLink.current, headerActions.current]
-        .map(element => element!.getBoundingClientRect());
       setScrolled(next);
     };
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
-
-  useLayoutEffect(() => {
-    const positions = previousPositions.current;
-    previousPositions.current = [];
-    movement.current.forEach(animation => animation.cancel());
-    if (!positions.length || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-
-    movement.current = [logoLink.current, headerActions.current].flatMap((element, index) => {
-      if (!element) return [];
-      const current = element.getBoundingClientRect();
-      const deltaX = positions[index].left - current.left;
-      const deltaY = positions[index].top - current.top;
-      return element.animate(
-        [{ transform: 'translate(' + deltaX + 'px, ' + deltaY + 'px)' }, { transform: 'none' }],
-        { duration: 320, easing: 'cubic-bezier(.2,.75,.25,1)' },
-      );
-    });
-  }, [compact]);
 
   useEffect(() => {
     if (searchExpanded) formRef.current?.querySelector('input')?.focus();
@@ -218,6 +194,7 @@ function SiteHeader({ categories }: { categories: { name: string; slug: string }
   useEffect(() => {
     function onPointer(event: PointerEvent) {
       if (!formRef.current?.contains(event.target as Node)) setSuggestOpen(false);
+      if (!categoryMenuRef.current?.contains(event.target as Node)) setCategoryMenuOpen(false);
     }
     document.addEventListener('pointerdown', onPointer);
     return () => document.removeEventListener('pointerdown', onPointer);
@@ -241,12 +218,13 @@ function SiteHeader({ categories }: { categories: { name: string; slug: string }
   const waiting = query.length > 0 && (query !== debounced || suggestions.isFetching);
 
   return (
-    <header ref={headerRef} className={`store-header ${compact ? 'is-compact' : ''}`}>
-      <div className={`header-main store-wrap grid grid-cols-[auto_1fr_auto] items-center lg:grid-cols-[1fr_auto_1fr] gap-3`}>
-        <button type="button" className={`grid h-11 w-11 place-items-center text-ink-700 transition hover:text-magenta-600 ${compact ? '' : 'lg:hidden'}`} aria-label="Abrir menu" aria-expanded={open} onClick={() => setOpen(true)}>
+    <div className="store-header-slot" data-shortcuts={showStoreShortcuts}>
+    <header ref={headerRef} className={`store-header shadow-sm ${compact ? 'is-compact' : ''}`}>
+      <div className="header-main store-wrap">
+        <button type="button" className="header-menu-toggle grid h-11 w-11 place-items-center text-ink-700 hover:text-magenta-600" aria-label="Abrir menu" aria-expanded={open} onClick={() => setOpen(true)}>
           <Menu />
         </button>
-        <form inert={compact && !searchExpanded} id="header-search" ref={formRef} onSubmit={search} className={`header-search relative col-span-3 lg:col-span-1 lg:col-start-1 ${suggestOpen ? 'z-20' : ''} ${searchExpanded ? 'search-expanded' : ''}`}>
+        <form inert={compact && !searchExpanded} id="header-search" ref={formRef} onSubmit={search} className={`header-search ${suggestOpen ? 'z-20' : ''} ${searchExpanded ? 'search-expanded' : ''}`}>
           <label className="relative block">
             <span className="sr-only">Buscar produtos</span>
             <button type="submit" className="absolute top-1/2 left-0 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full text-ink-500 transition hover:text-magenta-600" aria-label="Pesquisar">
@@ -270,7 +248,7 @@ function SiteHeader({ categories }: { categories: { name: string; slug: string }
                 if (event.key === 'Escape') { setSuggestOpen(false); setSearchExpanded(false); }
               }}
               placeholder="O que você está procurando hoje?"
-              className={`w-full rounded-full border border-blush-200 bg-blush-50 pr-4 pl-11 text-base focus:bg-white placeholder:text-ink-500 focus:border-magenta-400 lg:max-w-xs ${compact ? 'py-2' : 'py-2.5'}`}
+              className="w-full rounded-full border border-blush-200 bg-blush-50 pr-4 pl-11 text-base focus:bg-white placeholder:text-ink-500 focus:border-magenta-400"
             />
           </label>
           {!term && !compact && <div className="search-shortcuts">
@@ -308,29 +286,29 @@ function SiteHeader({ categories }: { categories: { name: string; slug: string }
             </div>
           ) : null}
         </form>
-        <Link ref={logoLink} to="/" className="col-start-2 row-start-1 justify-self-center transition duration-200 hover:opacity-75 lg:col-start-2">
+        <Link to="/" className="header-brand hover:opacity-75">
           <img
             src="/brand/logo-horizontal.png"
             alt="Yo Beauty"
-            className="header-logo h-auto w-[120px] object-contain sm:w-[144px] lg:w-[160px]"
+            className="header-logo object-contain"
           />
         </Link>
-        <div ref={headerActions} className={`col-start-3 row-start-1 flex items-center justify-end text-ink-700 ${compact ? 'gap-4' : 'gap-5'}`}>
-          {compact ? <button type="button" className="grid h-10 w-10 place-items-center rounded-full hover:bg-white/60" aria-label="Abrir busca" aria-expanded={searchExpanded} aria-controls="header-search" onClick={() => setSearchExpanded(value => !value)}><Search size={20} /></button> : null}
+        <div className="header-actions flex items-center text-ink-700">
+          <button type="button" inert={!compact} className="header-search-toggle grid h-10 place-items-center rounded-full hover:bg-white/60" aria-label="Abrir busca" aria-expanded={searchExpanded} aria-controls="header-search" onClick={() => setSearchExpanded(value => !value)}><Search size={20} /></button>
           <Link to={user ? '/minha-conta' : '/login'} aria-label="Minha conta" className="hidden text-center transition hover:text-magenta-600 sm:block">
             <UserRound className="mx-auto" size={22} />
-            <span className={compact ? 'sr-only' : 'mt-1 block text-[11px] leading-tight'}>{user ? (user.name.includes('@') ? 'Conta' : user.name.trim().split(/\s+/)[0] || 'Conta') : 'Entrar'}</span>
+            <span aria-hidden className="header-action-caption">{user ? (user.name.includes('@') ? 'Conta' : user.name.trim().split(/\s+/)[0] || 'Conta') : 'Entrar'}</span>
           </Link>
           <Link to="/favoritos" aria-label="Favoritos" className="hidden text-center transition hover:text-magenta-600 sm:block">
             <Heart className="mx-auto" size={22} />
-            <span className={compact ? 'sr-only' : 'mt-1 block text-[11px]'}>Favoritos ({favorites.length})</span>
+            <span aria-hidden className="header-action-caption">Favoritos ({favorites.length})</span>
           </Link>
           <Link to="/carrinho" aria-label={`Meu carrinho, ${cartCount} ${cartCount === 1 ? 'item' : 'itens'}`} className="header-cart relative grid min-h-11 min-w-11 content-center text-center transition hover:text-magenta-600">
             <ShoppingBag className="mx-auto" size={22} />
             <span className="absolute top-0 right-0 grid h-5 min-w-5 translate-x-1/3 place-items-center rounded-full bg-magenta-500 px-1 text-[10px] font-semibold text-white">
               {cartCount}
             </span>
-            <span className={compact ? 'sr-only' : 'mt-1 hidden text-[11px] sm:block'}>Carrinho · {formatBRL(cart.reduce((sum, item) => sum + item.quantity * item.unitPriceCents, 0))}</span>
+            <span aria-hidden className="header-action-caption hidden! sm:block!">Carrinho · {formatBRL(cart.reduce((sum, item) => sum + item.quantity * item.unitPriceCents, 0))}</span>
           </Link>
         </div>
       </div>
@@ -339,27 +317,29 @@ function SiteHeader({ categories }: { categories: { name: string; slug: string }
           <NavLink to="/lancamentos" className="py-3 aria-[current=page]:text-magenta-700">Lançamentos</NavLink>
           <NavLink to="/ofertas" className="py-3">Ofertas</NavLink>
         </nav>
-      <nav inert={compact} className={`header-categories store-wrap hidden items-start justify-center lg:flex ${compact ? 'gap-x-6 gap-y-2 pb-2' : 'gap-x-6 gap-y-3 pb-4'}`} aria-label="Navegação principal">
+      <nav inert={compact} className="header-categories store-wrap hidden items-center justify-center lg:flex" aria-label="Navegação principal">
         <div
+          ref={categoryMenuRef}
           className={`category-menu relative flex ${categoryMenuOpen ? 'is-open' : ''}`}
           onMouseEnter={() => setCategoryMenuOpen(true)}
-          onMouseLeave={() => setCategoryMenuOpen(false)}
-          onFocus={() => setCategoryMenuOpen(true)}
+          onMouseLeave={() => {
+            if (!categoryMenuRef.current?.querySelector('.category-dropdown :focus-visible')) setCategoryMenuOpen(false);
+          }}
           onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setCategoryMenuOpen(false); }}
           onKeyDown={(event) => { if (event.key === 'Escape') { setCategoryMenuOpen(false); (event.currentTarget.querySelector('button') as HTMLButtonElement | null)?.focus(); } }}
         >
-          <button type="button" className="nav-link inline-flex h-5 items-center gap-1 leading-none" aria-haspopup="true" aria-expanded={categoryMenuOpen} aria-current={onCategoryPage ? 'page' : undefined} onClick={() => setCategoryMenuOpen((value) => !value)}>
+          <button type="button" className="nav-link inline-flex h-8 items-center gap-1 leading-none" aria-controls="store-category-links" aria-expanded={categoryMenuOpen} aria-current={onCategoryPage ? 'page' : undefined} onClick={(event) => setCategoryMenuOpen(value => event.detail === 0 ? !value : true)}>
             <span className="underline-offset-[6px]">Categorias</span>
             <ChevronDown size={14} strokeWidth={2.25} aria-hidden className="transition-transform duration-200" />
           </button>
-          <div className="category-dropdown pointer-events-none invisible absolute top-full left-1/2 z-40 w-56 -translate-x-1/2 pt-3">
-            <ul className="overflow-hidden rounded-2xl bg-white py-1 shadow-lg ring-1 ring-blush-100">
+          <div id="store-category-links" inert={!categoryMenuOpen || compact} className="category-dropdown pointer-events-none invisible absolute top-full left-0 z-40 w-56 pt-2">
+            <ul className="overflow-hidden rounded-xl border border-blush-200 bg-white py-1 shadow-md">
               <li><NavLink to="/produtos" className="block px-4 py-2.5 text-sm font-semibold hover:bg-blush-50" onClick={() => setCategoryMenuOpen(false)}>Todos os produtos</NavLink></li>
               {categoryLinks.map((category) => (
                 <li key={category.slug}>
                   <NavLink
                     to={`/categoria/${category.slug}`}
-                    className="block px-4 py-2.5 text-sm tracking-wide text-ink-900 transition hover:bg-blush-50 hover:text-magenta-600"
+                    className="block px-4 py-2.5 text-sm text-ink-900 hover:bg-blush-50 focus-visible:bg-blush-50"
                     onClick={() => setCategoryMenuOpen(false)}
                   >
                     {category.name}
@@ -427,6 +407,7 @@ function SiteHeader({ categories }: { categories: { name: string; slug: string }
         </dialog>
       ) : null}
     </header>
+    </div>
   );
 }
 

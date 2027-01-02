@@ -47,7 +47,7 @@ export function ProductListing({
 }) {
   const home = useHome();
   const categories = (home.data?.data.homeCategories ?? []).filter((item) => item.slug !== 'lancamentos' && item.slug !== 'promocoes');
-  const countLabel = total == null ? 'Carregando...' : `${total} ${total === 1 ? 'item' : 'itens'}`;
+  const countLabel = total == null ? 'Carregando produtos…' : `${total} ${total === 1 ? 'produto' : 'produtos'}`;
 
   return (
     <main className="store-wrap py-8">
@@ -55,10 +55,10 @@ export function ProductListing({
         <div>
           <h1 className="type-title break-words">{title}</h1>
           {description ? <p className="type-body mt-3 max-w-2xl">{description}</p> : null}
-          <p className="mt-2 text-sm text-ink-500">{countLabel}</p>
+          {!error && <p className="mt-2 text-sm text-ink-500" role="status">{countLabel}</p>}
         </div>
-        <label className="text-xs font-medium tracking-wide text-ink-500 uppercase">
-          Ordenar
+        <label className="text-sm text-ink-700">
+          Ordenar por
           <select
             value={sort}
             onChange={(event) => onSort(event.target.value as ProductSort)}
@@ -70,17 +70,12 @@ export function ProductListing({
           </select>
         </label>
       </div>
-      {activeCategory && (
-        <button type="button" className="mt-4 inline-flex min-h-10 items-center rounded-full border border-blush-200 px-4 text-sm font-semibold text-magenta-700 hover:bg-blush-50" onClick={() => onCategory('')}>
-          Limpar categoria ×
-        </button>
-      )}
-      <div className="mt-5 flex gap-2 overflow-x-auto pb-1" aria-label="Filtrar por categoria">
-        <button type="button" className={chipClass(activeCategory === '')} onClick={() => onCategory('')}>
+      <div className="mt-5 flex gap-2 overflow-x-auto p-1" role="group" aria-label="Filtrar por categoria">
+        <button type="button" aria-pressed={activeCategory === ''} className={chipClass(activeCategory === '')} onClick={() => onCategory('')}>
           Todas
         </button>
         {categories.map((item) => (
-          <button key={item.slug} type="button" className={chipClass(activeCategory === item.slug)} onClick={() => onCategory(item.slug)}>
+          <button key={item.slug} type="button" aria-pressed={activeCategory === item.slug} className={chipClass(activeCategory === item.slug)} onClick={() => onCategory(item.slug)}>
             {item.name}
           </button>
         ))}

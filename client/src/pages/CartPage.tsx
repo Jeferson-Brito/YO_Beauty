@@ -1,6 +1,6 @@
 import { useToastFeedback } from '../components/feedback/Toast';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, ArrowRight, ShoppingBag, Trash2, Truck, MessageCircle } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Trash2, Truck } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { LineThumb, QuantityStepper, stockLimitMessage } from '../components/catalog/LineThumb';
@@ -84,7 +84,7 @@ export function CartPage() {
 
   return (
     <main className="store-wrap shopping-bag py-7 sm:py-10">
-      <Link to="/produtos" className="text-link inline-flex min-h-11 items-center gap-2 text-sm"><ArrowLeft size={16} />Continuar comprando</Link>
+      {cart.length > 0 && <Link to="/produtos" className="text-link inline-flex min-h-11 items-center gap-2 text-sm"><ArrowLeft size={16} />Continuar comprando</Link>}
       <div className="bag-heading">
         <h1 className="type-title">Meu carrinho <small>{itemCountLabel(pieces)}</small></h1>
         {pieces > 0 && <ol aria-label="Etapas da compra">
@@ -94,13 +94,7 @@ export function CartPage() {
       {cart.length === 0 ? (
         <>
           <section className="mt-8 rounded-[2rem] border border-blush-200 bg-blush-50 px-6 py-12 text-center sm:px-10">
-            <span className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-white text-magenta-600 shadow-sm">
-              <ShoppingBag size={28} aria-hidden />
-            </span>
-            <h2 className="type-product mt-5">Seu carrinho está vazio</h2>
-            <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-ink-500">
-              Explore a loja e encontre seus próximos favoritos.
-            </p>
+            <h2 className="type-product">Seu carrinho está vazio</h2>
             <Link to="/produtos" className="btn-cart mx-auto mt-6 max-w-xs">Ver produtos</Link>
           </section>
           {suggestions.length > 0 ? (
@@ -189,14 +183,13 @@ export function CartPage() {
             )}
             {quoted?.ready && !quote.isError ? (
               <Link to="/checkout" className="btn-cart mt-4">
-                Finalizar compra <ArrowRight size={17} />
+                Ir para entrega <ArrowRight size={17} aria-hidden />
               </Link>
             ) : (
               <button type="button" disabled className="btn-cart mt-4">
-                {quote.isPending ? 'Conferindo produtos…' : 'Finalizar compra'}
+                {quote.isPending ? 'Conferindo produtos…' : 'Ir para entrega'}
               </button>
             )}
-            <p className="mt-4 flex items-start gap-2 text-xs leading-5 text-ink-500"><MessageCircle size={16} className="mt-0.5 shrink-0" />O pagamento é combinado com a loja pelo WhatsApp após a confirmação.</p>
           </aside>
         </div>
       )}
@@ -263,6 +256,7 @@ export function FavoritesPage() {
       <main className="store-wrap py-10">
         <h1 className="type-title">Favoritos</h1>
         <p className="mt-6 text-ink-500">Você ainda não marcou produtos como favoritos.</p>
+        <Link className="btn-cart mt-4 w-fit px-6" to="/produtos">Ver produtos</Link>
       </main>
     );
   }

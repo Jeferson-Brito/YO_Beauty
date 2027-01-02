@@ -1,5 +1,5 @@
 import { useToastFeedback } from '../../components/feedback/Toast';
-import { ArrowLeft, ArrowUpRight, BarChart3, ChevronRight, ClipboardList, Eye, EyeOff, ImageIcon, LayoutGrid, LogOut, Menu, Package, Settings, Store, Tags, X } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, BarChart3, ChevronRight, ClipboardList, Eye, EyeOff, ImageIcon, LayoutGrid, LogOut, Menu, Package, PanelLeftClose, PanelLeftOpen, Settings, Store, Tags, X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AutoPrintOrders } from '../../components/admin/AutoPrintOrders';
@@ -40,6 +40,8 @@ function SideLink({ link, onNavigate }: { link: AdminLink; onNavigate: () => voi
   return (
     <NavLink
       to={link.to}
+      aria-label={link.label}
+      title={link.label}
       end={link.end}
       onClick={onNavigate}
       className={({ isActive }) =>
@@ -51,7 +53,7 @@ function SideLink({ link, onNavigate }: { link: AdminLink; onNavigate: () => voi
           <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-xl ${isActive ? 'bg-white/15 text-gold-300' : 'bg-white/5 text-white/65'}`}>
             <link.icon size={18} />
           </span>
-          <span>
+          <span className="admin-side-copy">
             <span className="block text-xs font-medium">{link.label}</span>
             <span className={`mt-0.5 block text-[10px] ${isActive ? 'text-white/65' : 'text-white/45'}`}>{link.hint}</span>
           </span>
@@ -67,6 +69,7 @@ export function AdminLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem('yb_admin_sidebar_collapsed') === 'true');
   const [exitError, setExitError] = useState('');
   useToastFeedback(exitError, 'warning');
   const [scrolled, setScrolled] = useState(false);
@@ -82,6 +85,13 @@ export function AdminLayout() {
   }, []);
   const menuRef = useRef<HTMLElement>(null);
   const menuTrigger = useRef<HTMLButtonElement>(null);
+  useEffect(() => { localStorage.setItem('yb_admin_sidebar_collapsed', String(sidebarCollapsed)); }, [sidebarCollapsed]);
+  useEffect(() => {
+    const desktop = window.matchMedia('(min-width: 1024px)');
+    const closeDrawer = () => { if (desktop.matches) setMenuOpen(false); };
+    desktop.addEventListener('change', closeDrawer);
+    return () => desktop.removeEventListener('change', closeDrawer);
+  }, []);
   useEffect(() => { setMenuOpen(false); window.scrollTo({ top: 0, behavior: 'instant' }); }, [location.pathname]);
   useEffect(() => {
     if (!menuOpen) return;
@@ -111,12 +121,11 @@ export function AdminLayout() {
     <div data-theme={theme} className="admin-shell min-h-screen text-ink-900">
       <a href="#admin-content" className="admin-skip-link">Ir para o conteúdo</a>
       {menuOpen ? <button type="button" className="fixed inset-0 z-30 bg-ink-900/40 backdrop-blur-sm lg:hidden" aria-label="Fechar menu de navegação" onClick={() => setMenuOpen(false)} /> : null}
-      <div className="lg:grid lg:min-h-screen lg:grid-cols-[272px_minmax(0,1fr)]">
+      <div className="admin-shell-grid lg:grid lg:min-h-screen" data-sidebar-collapsed={sidebarCollapsed}>
         <aside ref={menuRef} id="admin-navigation" role={menuOpen ? 'dialog' : undefined} aria-modal={menuOpen || undefined} aria-label="Menu administrativo" className={`admin-sidebar fixed inset-y-0 left-0 z-40 flex w-[272px] flex-col transition-transform lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 lg:visible ${menuOpen ? 'visible translate-x-0' : 'invisible -translate-x-full'}`}>
-          <div className="flex items-start justify-between gap-3 px-6 pt-6 pb-5">
-            <NavLink to="/admin" end onClick={() => setMenuOpen(false)} className="block">
+          <div className="admin-sidebar-brand flex items-start justify-between gap-3 px-6 pt-6 pb-5">
+            <NavLink to="/admin" end onClick={() => setMenuOpen(false)} aria-label="Yo Beauty, início do painel" className="block">
               <img src="/brand/logo-horizontal-branco.png" alt="Yo Beauty" className="h-auto w-[156px]" />
-              <span className="mt-3 block text-[9px] tracking-[0.25em] text-white/45 uppercase">Gestão da loja</span>
             </NavLink>
             <button type="button" className="grid h-9 w-9 place-items-center rounded-full text-white hover:bg-white/10 lg:hidden" aria-label="Fechar menu" onClick={() => setMenuOpen(false)}><X size={18} /></button>
           </div>
@@ -124,13 +133,18 @@ export function AdminLayout() {
             <div><p className="admin-nav-heading">Visão geral</p><div className="space-y-1"><SideLink link={indicatorsLink} onNavigate={() => setMenuOpen(false)} /><SideLink link={ordersLink} onNavigate={() => setMenuOpen(false)} /></div></div>
             {groups.map(group => <div key={group.label}><p className="admin-nav-heading">{group.label}</p><div className="space-y-1">{group.links.map(link => <SideLink key={link.to} link={link} onNavigate={() => setMenuOpen(false)} />)}</div></div>)}
           </nav>
-          <div className="mx-4 mb-5 border-t border-white/10 pt-5"><div className="flex items-center gap-3 px-2"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gold-300 text-sm font-semibold text-magenta-900">{initial}</span><div className="min-w-0"><p className="truncate text-xs font-semibold text-white">{user.name}</p><p className="mt-1 text-[10px] text-white/45">Administração</p></div></div></div>
+          <div className="admin-sidebar-user mx-4 mb-5 border-t border-white/10 pt-5"><div className="flex items-center gap-3 px-2"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gold-300 text-sm font-semibold text-magenta-900">{initial}</span><div className="admin-side-copy min-w-0"><p className="truncate text-xs font-semibold text-white">{user.name}</p></div></div></div>
         </aside>
         <div className="min-w-0">
           <header className={`admin-topbar sticky top-0 z-20 flex min-h-20 items-center justify-between gap-3 px-4 sm:px-7 lg:px-9 ${scrolled ? 'is-compact' : ''}`}>
             <div className="flex min-w-0 items-center gap-3">
               <button ref={menuTrigger} type="button" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-blush-200 bg-white lg:hidden" aria-label="Abrir menu do painel" aria-controls="admin-navigation" aria-expanded={menuOpen} onClick={() => setMenuOpen(open => !open)}><Menu size={19} /></button>
-              <div className="min-w-0"><p className="hidden text-[10px] tracking-[.12em] text-ink-500 uppercase sm:block">Seu espaço de gestão</p><p className="mt-1 flex items-center gap-2 text-sm font-medium [overflow-wrap:anywhere]"><span className="hidden text-ink-500 sm:inline">Painel</span><ChevronRight size={13} className="hidden text-ink-500 sm:block" />{current?.label ?? 'Loja'}</p></div>
+              <button type="button" className="hidden h-11 w-11 shrink-0 place-items-center rounded-xl border border-blush-200 bg-white lg:grid"
+                aria-label={sidebarCollapsed ? 'Expandir menu do painel' : 'Recolher menu do painel'} aria-controls="admin-navigation" aria-expanded={!sidebarCollapsed}
+                onClick={() => setSidebarCollapsed(collapsed => !collapsed)}>
+                {sidebarCollapsed ? <PanelLeftOpen size={19} aria-hidden /> : <PanelLeftClose size={19} aria-hidden />}
+              </button>
+              <p className="flex min-w-0 items-center gap-2 text-sm font-medium [overflow-wrap:anywhere]"><span className="hidden text-ink-500 sm:inline">Painel</span><ChevronRight size={13} className="hidden text-ink-500 sm:block" aria-hidden />{current?.label ?? 'Loja'}</p>
             </div>
             <div className="flex shrink-0 items-center gap-2">
               <a href="/" aria-label="Ver loja" className="admin-view-store"><Store size={16} /><span className="hidden sm:inline">Ver loja</span><ArrowUpRight size={14} className="hidden sm:block" /></a>
@@ -186,8 +200,7 @@ export function AdminLoginPage() {
     <main className="admin-login-page grid min-h-screen place-items-center px-4 py-10">
       <form onSubmit={submit} className="admin-login-card w-full max-w-md rounded-[2rem] border border-blush-200 bg-white p-7 sm:p-10">
         <img src="/brand/logo-horizontal.png" alt="Yo Beauty" className="h-auto w-[200px]" />
-        <p className="workspace-eyebrow mt-8">Área administrativa</p><h1 className="type-title mt-3 !text-4xl">Sua loja em boas mãos.</h1>
-        <p className="mt-1 mb-6 text-sm text-ink-500">Entre com sua conta administrativa para cuidar da loja.</p>
+        <h1 className="type-title mt-6 mb-5">Entrar no painel</h1>
         <label className="block text-sm">
           E-mail
           <input className="field mt-2" autoComplete="username" type="email" value={email} onChange={(event) => setEmail(event.target.value)} required />

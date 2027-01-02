@@ -185,7 +185,7 @@ export function SectionsPage() {
     <div>
       <PageHeader
         title="Seções"
-        hint="Escolha uma faixa da página inicial para ajustar título, produtos e onde ela aparece."
+        hint="Organize as vitrines da página inicial."
         action={<button type="button" className="btn-cart w-auto shrink-0 px-6" onClick={() => { setCreating(true); setDraft(empty); setError(''); setSaved(''); }}>Nova seção</button>}
       />
       {sections.isError ? <div className="mb-4"><Notice>Não foi possível carregar as seções.</Notice><button type="button" className="admin-secondary-button mt-2" onClick={() => void sections.refetch()}>Tentar novamente</button></div> : null}
