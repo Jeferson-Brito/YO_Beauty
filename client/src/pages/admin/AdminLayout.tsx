@@ -1,5 +1,5 @@
 import { useToastFeedback } from '../../components/feedback/Toast';
-import { ArrowLeft, ArrowUpRight, BarChart3, ChevronRight, ChevronsLeft, ClipboardList, Eye, EyeOff, ImageIcon, LayoutGrid, LogOut, Menu, Package, Settings, Store, Tags, X } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, BarChart3, ChevronRight, ClipboardList, Eye, EyeOff, ImageIcon, LayoutGrid, LogOut, Menu, Package, PanelLeftClose, PanelLeftOpen, Settings, Store, Tags, X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AutoPrintOrders } from '../../components/admin/AutoPrintOrders';
@@ -128,17 +128,22 @@ export function AdminLayout() {
               <img src="/brand/logo-horizontal-branco.png" alt="Yo Beauty" className="h-auto w-[156px]" />
             </NavLink>
             <button type="button" className="grid h-9 w-9 place-items-center rounded-full text-white hover:bg-white/10 lg:hidden" aria-label="Fechar menu" onClick={() => setMenuOpen(false)}><X size={18} /></button>
-            <button type="button" className="hidden size-11 shrink-0 place-items-center rounded-lg text-white/75 hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-300 lg:grid"
-              aria-label={sidebarCollapsed ? 'Expandir menu do painel' : 'Recolher menu do painel'} aria-controls="admin-navigation" aria-expanded={!sidebarCollapsed}
-              title={sidebarCollapsed ? 'Expandir menu' : 'Recolher menu'}
-              onClick={() => setSidebarCollapsed(collapsed => !collapsed)}>
-              <ChevronsLeft size={20} strokeWidth={1.8} className={`transition-transform motion-reduce:transition-none ${sidebarCollapsed ? 'rotate-180' : ''}`} aria-hidden />
-            </button>
           </div>
           <nav aria-label="Administração" className="flex-1 space-y-5 overflow-y-auto px-3 pb-6">
             <div><p className="admin-nav-heading">Visão geral</p><div className="space-y-1"><SideLink link={indicatorsLink} onNavigate={() => setMenuOpen(false)} /><SideLink link={ordersLink} onNavigate={() => setMenuOpen(false)} /></div></div>
             {groups.map(group => <div key={group.label}><p className="admin-nav-heading">{group.label}</p><div className="space-y-1">{group.links.map(link => <SideLink key={link.to} link={link} onNavigate={() => setMenuOpen(false)} />)}</div></div>)}
           </nav>
+          <div className="admin-sidebar-controls hidden px-4 pb-3 lg:block">
+            <button type="button" className="admin-sidebar-toggle flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm text-white/85 hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-300"
+              aria-label={sidebarCollapsed ? 'Expandir menu do painel' : 'Recolher menu do painel'} aria-controls="admin-navigation" aria-expanded={!sidebarCollapsed}
+              title={sidebarCollapsed ? 'Expandir menu' : 'Recolher menu'}
+              onClick={() => setSidebarCollapsed(collapsed => !collapsed)}>
+              <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-white/10 text-gold-300">
+                {sidebarCollapsed ? <PanelLeftOpen size={19} aria-hidden /> : <PanelLeftClose size={19} aria-hidden />}
+              </span>
+              <span className="admin-side-copy whitespace-nowrap">Recolher menu</span>
+            </button>
+          </div>
           <div className="admin-sidebar-user mx-4 mb-5 border-t border-white/10 pt-5"><div className="flex items-center gap-3 px-2"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gold-300 text-sm font-semibold text-magenta-900">{initial}</span><div className="admin-side-copy min-w-0"><p className="truncate text-xs font-semibold text-white">{user.name}</p></div></div></div>
         </aside>
         <div className="min-w-0">

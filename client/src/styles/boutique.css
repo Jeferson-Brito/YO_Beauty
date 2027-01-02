@@ -38,9 +38,13 @@
 .category-shelf > a { font-size:13px; text-transform:uppercase; letter-spacing:.04em; overflow-wrap:anywhere; }
 .category-portrait { margin:0 auto 10px; width:100%; max-width:172px; aspect-ratio:1; border-radius:50%; overflow:hidden; border:1px solid color-mix(in srgb,var(--wine) 55%,white); position:relative; background:var(--color-blush-100); box-shadow:inset 0 0 0 6px white; }
 .category-portrait > img { padding:6px; border-radius:50%; transition:transform .35s; }
-.category-portrait:hover img { transform:scale(1.06); }
-.category-portrait b { display:grid; height:88%; place-items:center; font:600 clamp(32px,6vw,70px)/1 var(--font-sans); color:var(--wine); }
-.category-portrait > span:last-child { position:absolute; bottom:11%; left:50%; transform:translateX(-50%); background:#fffffff0; padding:4px 12px; font-size:11px; letter-spacing:0; text-transform:none; border-radius:25px; box-shadow:0 2px 9px #31041915; }
+.category-link:is(:hover, :focus-visible) .category-portrait img { transform:scale(1.04); }
+.category-portrait b { display:grid; height:100%; place-items:center; font:600 clamp(32px,6vw,70px)/1 var(--font-sans); color:var(--wine); }
+.category-link-arrow { display:inline-block; margin-inline-start:4px; vertical-align:-2px; color:var(--wine); }
+@media (prefers-reduced-motion: reduce) {
+  .category-portrait > img { transition:none; }
+  .category-link:is(:hover, :focus-visible) .category-portrait img { transform:none; }
+}
 .collection-tabs { display:flex; gap:2px; border-radius:30px; padding:4px; background:var(--color-blush-100); }
 .collection-tabs button { min-height:44px; padding:7px 14px; font-size:13px; border-radius:25px; }
 .collection-tabs [aria-pressed=true] { background:white; color:var(--wine); box-shadow:0 2px 6px #30031710; font-weight:600; }
@@ -51,7 +55,6 @@
 .product-card .product-add { background:var(--color-blush-100); border:0; color:var(--wine); font-size:13px; }
 .product-card .product-add:hover:not(:disabled) { background:var(--wine); color:white; }
 @media(max-width:767px) {
-  .category-portrait > span:last-child { display:none; }
   .boutique .hero-copy { padding:28px 20px; min-height:345px; }
   .boutique .hero-copy > p:first-child { max-width:63%; font-size:10px; line-height:1.4; }
   .boutique .hero-copy h1 { font-size:clamp(36px,9vw,50px); }

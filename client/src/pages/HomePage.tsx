@@ -48,9 +48,10 @@ export function HomePage() {
           </div>
           <div className="category-shelf grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-6">
             {data.homeCategories.map((category) => (
-              <Link key={category.id} to={'/categoria/' + category.slug} className="group text-center text-[13px] font-semibold hover:text-magenta-700 sm:text-base">
+              <Link key={category.id} to={'/categoria/' + category.slug} className="category-link group rounded-xl text-center font-semibold hover:text-magenta-700 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-magenta-700">
                 <CategoryImage category={category} />
-                {category.name}
+                <span className="group-hover:underline group-focus-visible:underline underline-offset-4">{category.name}</span>
+                <ArrowRight className="category-link-arrow" size={13} aria-hidden />
               </Link>
             ))}
           </div>
@@ -114,7 +115,6 @@ function CategoryImage({ category }: { category: import('../types/catalog').Cate
   return <div className="category-portrait">
     {src ? <img src={src} alt="" loading="lazy" className="size-full object-cover"
       onError={() => setFailed(previous => [...previous, src])} /> : <b aria-hidden>{category.name.slice(0,1)}</b>}
-    <span>Explorar</span>
   </div>;
 }
 
