@@ -129,7 +129,7 @@ export function AdminLayout() {
             </NavLink>
             <button type="button" className="grid h-9 w-9 place-items-center rounded-full text-white hover:bg-white/10 lg:hidden" aria-label="Fechar menu" onClick={() => setMenuOpen(false)}><X size={18} /></button>
           </div>
-          <nav aria-label="Administração" className="flex-1 space-y-5 overflow-y-auto px-3 pb-6">
+          <nav aria-label="Administração" className="admin-sidebar-nav min-h-0 flex-1 space-y-5 overflow-y-auto px-3 pb-3">
             <div><p className="admin-nav-heading">Visão geral</p><div className="space-y-1"><SideLink link={indicatorsLink} onNavigate={() => setMenuOpen(false)} /><SideLink link={ordersLink} onNavigate={() => setMenuOpen(false)} /></div></div>
             {groups.map(group => <div key={group.label}><p className="admin-nav-heading">{group.label}</p><div className="space-y-1">{group.links.map(link => <SideLink key={link.to} link={link} onNavigate={() => setMenuOpen(false)} />)}</div></div>)}
           </nav>

@@ -46,7 +46,7 @@ type OrderMessage = {
     state?: string;
     postalCode?: string;
   };
-  items: { name: string; quantity: number; unitPriceCents: number; lineTotalCents: number }[];
+  items: { name: string; sku?: string | null; quantity: number; unitPriceCents: number; lineTotalCents: number }[];
   subtotalCents: number;
   shippingCostCents: number;
   totalCents: number;
@@ -65,7 +65,7 @@ export function orderWhatsappText(order: OrderMessage, freeShippingThresholdCent
   const freight = order.shippingCostCents > 0 ? formatBRL(order.shippingCostCents) : freeShipping ? 'Grátis' : 'Ainda não incluído';
   const method = paymentMethodLabel(order.paymentMethod, order.creditInstallments, order.creditInterestCents) || 'Não informado';
   const items = order.items
-    .map((item) => `• ${item.quantity}× ${item.name}\n  ${formatBRL(item.unitPriceCents)} cada · ${formatBRL(item.lineTotalCents)}`)
+    .map((item) => `• ${item.quantity}× ${item.name}${item.sku ? ` · Código: ${item.sku}` : ''}\n  ${formatBRL(item.unitPriceCents)} cada · ${formatBRL(item.lineTotalCents)}`)
     .join('\n');
 
   return [

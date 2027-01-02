@@ -43,7 +43,7 @@ describe('painel de catálogo', () => {
 
   afterAll(async () => {
     await prisma.homeSection.deleteMany({ where: { id: { startsWith: 'teste-adm-' } } });
-    await prisma.product.deleteMany({ where: { sku: { startsWith: 'TESTE-ADM-' } } });
+    await prisma.product.deleteMany({ where: { slug: 'teste-adm-batom' } });
     await prisma.category.deleteMany({ where: { slug: { startsWith: 'teste-adm-' } } });
     if (footerNote) {
       await prisma.storeSettings.update({ where: { id: 'default' }, data: { footerNote } });
@@ -94,7 +94,6 @@ describe('painel de catálogo', () => {
       name: 'Batom de teste',
       slug: 'teste-adm-batom',
       description: 'Produto de teste do painel.',
-      sku: 'TESTE-ADM-1',
       priceCents: 3000,
       salePriceCents: 2500,
       stockQuantity: 4,
@@ -105,6 +104,10 @@ describe('painel de catálogo', () => {
     });
     expect(product.status).toBe(201);
     productId = product.body.data.id;
+    const sku = product.body.data.sku;
+    expect(sku).toMatch(/^YB-[0-9A-F]{6}$/);
+    const byCode = await admin.get('/api/admin/products').query({ q: sku }).expect(200);
+    expect(byCode.body.data.map((item: { id: string }) => item.id)).toEqual([productId]);
     expect(product.body.data.effectivePriceCents).toBe(2500);
     expect(product.body.data.stockQuantity).toBe(4);
 
@@ -168,7 +171,6 @@ describe('painel de catálogo', () => {
       name: 'Batom de teste',
       slug: 'teste-adm-batom',
       description: 'Produto de teste do painel.',
-      sku: 'TESTE-ADM-1',
       priceCents: 3000,
       salePriceCents: 2500,
       stockQuantity: 4,
@@ -178,6 +180,7 @@ describe('painel de catálogo', () => {
       categories: [{ categoryId, isPrimary: true }],
     });
     expect(archived.status).toBe(200);
+    expect(archived.body.data.sku).toMatch(/^YB-[0-9A-F]{6}$/);
 
     const hidden = await request(app).get('/api/products/teste-adm-batom');
     expect(hidden.status).toBe(404);

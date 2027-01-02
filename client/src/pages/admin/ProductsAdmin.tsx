@@ -46,7 +46,7 @@ export function ProductListPage() {
           setQuery(term.trim()); setPage(1);
         }}
       >
-        <TextInput value={term} onChange={(event) => setTerm(event.target.value)} placeholder="Buscar por nome ou SKU" aria-label="Buscar produtos" className="min-w-0 flex-1" />
+        <TextInput value={term} onChange={(event) => setTerm(event.target.value)} placeholder="Buscar por nome ou código" aria-label="Buscar produtos" className="min-w-0 flex-1" />
         <Select value={status} onChange={(event) => { setStatus(event.target.value as 'ALL' | ProductStatus); setPage(1); }} className="sm:w-40" aria-label="Situação">
           <option value="ALL">Todos</option>
           <option value="ACTIVE">Ativos</option>
@@ -277,7 +277,7 @@ function ProductForm({ product, photoError = '' }: { product?: AdminProduct; pho
   return (
     <div className="space-y-4">
       <Link to="/admin/produtos" className="text-link text-sm">Voltar para a lista</Link>
-      <PageHeader title={draft.name.trim() || 'Novo produto'} action={
+      <PageHeader title={draft.name.trim() || 'Novo produto'} hint={product ? `Código do produto: ${product.sku}` : 'O código do produto será gerado ao salvar.'} action={
         <button type="button" className="btn-cart w-auto px-6" disabled={saving} onClick={() => void save()}>
           {saving ? 'Salvando…' : 'Salvar produto'}
         </button>

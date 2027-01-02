@@ -196,6 +196,7 @@ describe('carrinho e venda confirmada', () => {
     expect(created.body.data.items).toHaveLength(1);
     expect(created.body.data.items[0].quantity).toBe(2);
     expect(created.body.data.items[0].unitPriceCents).toBe(2990);
+    expect(created.body.data.items[0].sku).toBe(gloss.sku);
     expect(created.body.data.totalCents).toBe(6279);
     expect(created.body.data.payment).toBeUndefined();
     expect(await prisma.payment.count({ where: { orderId: created.body.data.id } })).toBe(0);

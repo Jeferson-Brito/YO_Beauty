@@ -12,13 +12,14 @@ describe('forma escolhida nos comprovantes', () => {
       createdAt: '2026-11-07T12:00:00.000Z', address: {}, orderStatus: 'AWAITING_PAYMENT', paymentMethod, creditInstallments,
       subtotalCents: 1000, shippingCostCents: 0,
       creditInterestCents: creditInstallments === 3 ? 50 : 0, totalCents: creditInstallments === 3 ? 1050 : 1000,
-      items: [{ id: 'item', name: 'Produto teste', quantity: 1, unitPriceCents: 1000, lineTotalCents: 1000 }],
+      items: [{ id: 'item', name: 'Produto teste', sku: 'YB-TESTE', quantity: 1, unitPriceCents: 1000, lineTotalCents: 1000 }],
     };
     const text = orderWhatsappText(order);
     let html = '';
     writeReceipt({ open() {}, write(value: string) { html = value; }, close() {} } as unknown as Document, order);
     expect(text).toContain(`Forma escolhida: ${label}`);
     expect(text).toContain('Pedido recebido');
+    expect(text).toContain('Produto teste · Código: YB-TESTE');
     if (creditInstallments === 3) {
       expect(text).toContain('Parcelas: 3x de R$');
       expect(text).toContain('3,50');

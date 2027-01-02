@@ -44,6 +44,7 @@ type StoreOrder = {
   items: {
     id: string;
     name: string;
+    sku: string;
     slug?: string;
     categorySlug?: string;
     imageUrl?: string | null;
