@@ -25,7 +25,7 @@ export const adminProductQuerySchema = z.object({
     .max(80)
     .optional()
     .transform((value) => (value ? value : undefined)),
-  status: z.enum(['ALL', 'ACTIVE', 'INACTIVE', 'ARCHIVED']).default('ALL'),
+  status: z.enum(['ALL', 'ACTIVE', 'INACTIVE', 'ARCHIVED', 'DRAFT']).default('ALL'),
   categoryId: z.string().trim().min(1).max(80).optional(),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(50).default(20),
@@ -55,6 +55,14 @@ export const productWriteSchema = z
     name: z.string().trim().min(2).max(120),
     slug: z.string().trim().max(80).optional(),
     description: z.string().trim().min(1).max(5000),
+    catalogDetails: z.object({
+      brand: z.string().trim().max(120),
+      tags: z.string().trim().max(240),
+      weightKg: z.number().positive().max(100000).nullable(),
+      lengthCm: z.number().positive().max(100000).nullable(),
+      widthCm: z.number().positive().max(100000).nullable(),
+      heightCm: z.number().positive().max(100000).nullable(),
+    }).optional(),
     shortDescription: z.string().trim().max(240).optional().nullable(),
     sku: z
       .string()
@@ -69,7 +77,7 @@ export const productWriteSchema = z
     priceCents: money,
     salePriceCents: money.nullable().optional(),
     stockQuantity: z.number().int().min(0).max(1_000_000),
-    status: z.enum(['ACTIVE', 'INACTIVE', 'ARCHIVED']),
+    status: z.enum(['ACTIVE', 'INACTIVE', 'ARCHIVED', 'DRAFT']),
     featured: z.boolean(),
     isNewArrival: z.boolean(),
     categories: z
@@ -177,6 +185,8 @@ export const settingsWriteSchema = z.object({
   freeShippingMessage: z.string().trim().max(120),
   freeShippingThresholdCents: money,
   installmentMessage: z.string().trim().max(120),
+  shippingBaseCents: z.number().int().min(0).max(100000).optional(),
+  shippingPerKgCents: z.number().int().min(0).max(100000).optional(),
   creditMaxInstallments: z.number().int().min(1).max(24).optional(),
   creditInterestBps: z.number().int().min(0).max(10_000).optional(),
   supportBarMessage: z.string().trim().max(120),

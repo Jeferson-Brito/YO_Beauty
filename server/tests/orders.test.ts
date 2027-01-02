@@ -109,6 +109,37 @@ describe('carrinho e venda confirmada', () => {
     }
   });
 
+  it('calcula frete pelo peso cubado e mantém a cotação ao registrar o pedido', async () => {
+    const original = await prisma.storeSettings.findUniqueOrThrow({ where: { id: 'default' } });
+    const product = await prisma.product.create({ data: {
+      name: 'Produto para cotar frete', slug: 'produto-teste-frete', sku: 'TESTE-FRETE',
+      description: 'Teste', priceCents: 2000, effectivePriceCents: 2000, stockQuantity: 2,
+      catalogDetails: { weightKg: 0.2, lengthCm: 30, widthCm: 20, heightCm: 10 },
+    } });
+    const items = [{ productId: product.id, quantity: 2 }];
+    try {
+      await prisma.storeSettings.update({ where: { id: 'default' }, data: {
+        freeShippingThresholdCents: 10000, shippingBaseCents: 500, shippingPerKgCents: 300,
+      } });
+      const quote = await request(app).post('/api/checkout/quote').send({ items }).expect(200);
+      expect(quote.body.data).toMatchObject({ shippingCostCents: 1100, totalCents: 5100, freeShipping: false });
+      const body = { items, address, paymentMethod: 'pix', phone: '81999990000' };
+      await request.agent(app).post('/api/orders').send({ ...body, expectedTotalCents: 4000 }).expect(409);
+      const order = await request.agent(app).post('/api/orders').send({ ...body, expectedTotalCents: 5100 }).expect(201);
+      expect(order.body.data).toMatchObject({ shippingCostCents: 1100, totalCents: 5100 });
+      await prisma.storeSettings.update({ where: { id: 'default' }, data: { freeShippingThresholdCents: 4000 } });
+      const free = await request(app).post('/api/checkout/quote').send({ items }).expect(200);
+      expect(free.body.data).toMatchObject({ shippingCostCents: 0, freeShipping: true });
+    } finally {
+      await prisma.order.deleteMany({ where: { items: { some: { productId: product.id } } } });
+      await prisma.product.delete({ where: { id: product.id } });
+      await prisma.storeSettings.update({ where: { id: 'default' }, data: {
+        freeShippingThresholdCents: original.freeShippingThresholdCents,
+        shippingBaseCents: original.shippingBaseCents, shippingPerKgCents: original.shippingPerKgCents,
+      } });
+    }
+  });
+
   it('cota o preço no servidor e verifica o estoque antes de confirmar', async () => {
     const gloss = await prisma.product.findUniqueOrThrow({ where: { slug: 'gloss-labial-brilho-intenso' } });
     const lotion = await prisma.product.findUniqueOrThrow({ where: { slug: 'locao-corporal-hidratante' } });

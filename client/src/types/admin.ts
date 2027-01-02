@@ -1,4 +1,4 @@
-export type ProductStatus = 'ACTIVE' | 'INACTIVE' | 'ARCHIVED';
+export type ProductStatus = 'ACTIVE' | 'INACTIVE' | 'ARCHIVED' | 'DRAFT';
 
 export type AdminProductSummary = {
   id: string;
@@ -32,6 +32,14 @@ export type AdminProduct = {
   slug: string;
   description: string;
   shortDescription: string | null;
+  catalogDetails?: {
+    brand: string;
+    tags: string;
+    weightKg: number | null;
+    lengthCm: number | null;
+    widthCm: number | null;
+    heightCm: number | null;
+  } | null;
   sku: string;
   priceCents: number;
   salePriceCents: number | null;
@@ -120,6 +128,8 @@ export type AdminSettings = {
   freeShippingMessage: string;
   freeShippingThresholdCents: number;
   installmentMessage: string;
+  shippingBaseCents: number;
+  shippingPerKgCents: number;
   creditMaxInstallments: number;
   creditInterestBps: number;
   supportBarMessage: string;

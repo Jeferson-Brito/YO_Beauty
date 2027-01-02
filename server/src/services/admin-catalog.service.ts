@@ -53,6 +53,7 @@ function toProduct(product: ProductRecord) {
     slug: product.slug,
     description: product.description,
     shortDescription: product.shortDescription,
+    catalogDetails: product.catalogDetails,
     sku: product.sku,
     priceCents: product.priceCents,
     salePriceCents: product.salePriceCents,
@@ -116,6 +117,7 @@ function productData(
     slug: string;
     description: string;
     shortDescription?: string | null;
+    catalogDetails?: Prisma.InputJsonObject;
     sku: string;
     priceCents: number;
     salePriceCents?: number | null;
@@ -132,6 +134,7 @@ function productData(
     slug: input.slug,
     description: input.description,
     shortDescription: blank(input.shortDescription),
+    catalogDetails: input.catalogDetails,
     sku: input.sku,
     priceCents: input.priceCents,
     salePriceCents,
@@ -231,6 +234,7 @@ export const adminCatalogService = {
       slug?: string;
       description: string;
       shortDescription?: string | null;
+    catalogDetails?: Prisma.InputJsonObject;
       sku?: string;
       priceCents: number;
       salePriceCents?: number | null;
@@ -282,6 +286,7 @@ export const adminCatalogService = {
       slug?: string;
       description: string;
       shortDescription?: string | null;
+    catalogDetails?: Prisma.InputJsonObject;
       sku?: string;
       priceCents: number;
       salePriceCents?: number | null;
@@ -796,6 +801,8 @@ export const adminCatalogService = {
       freeShippingMessage: settings.freeShippingMessage,
       freeShippingThresholdCents: settings.freeShippingThresholdCents,
       installmentMessage: settings.installmentMessage,
+      shippingBaseCents: settings.shippingBaseCents,
+      shippingPerKgCents: settings.shippingPerKgCents,
       creditMaxInstallments: settings.creditMaxInstallments,
       creditInterestBps: settings.creditInterestBps,
       supportBarMessage: settings.supportBarMessage,
@@ -824,6 +831,8 @@ export const adminCatalogService = {
     freeShippingMessage: string;
     freeShippingThresholdCents: number;
     installmentMessage: string;
+    shippingBaseCents?: number;
+    shippingPerKgCents?: number;
     creditMaxInstallments?: number;
     creditInterestBps?: number;
     supportBarMessage: string;
@@ -849,6 +858,8 @@ export const adminCatalogService = {
         freeShippingMessage: input.freeShippingMessage,
         freeShippingThresholdCents: input.freeShippingThresholdCents,
         installmentMessage: input.installmentMessage,
+        shippingBaseCents: input.shippingBaseCents,
+        shippingPerKgCents: input.shippingPerKgCents,
         creditMaxInstallments: input.creditMaxInstallments,
         creditInterestBps: input.creditInterestBps,
         supportBarMessage: input.supportBarMessage,

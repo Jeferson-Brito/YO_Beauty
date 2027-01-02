@@ -1,3 +1,4 @@
+import { shippingFor } from '../domain/shipping';
 import { randomBytes } from 'node:crypto';
 import type { OrderStatus, Prisma, Product } from '@prisma/client';
 import { DateTime } from 'luxon';
@@ -5,6 +6,7 @@ import { prisma } from '../config/prisma';
 import { env } from '../config/env';
 import { effectivePriceCents } from '../domain/pricing';
 import { variantKey, variantStockOf } from '../domain/variant-stock';
+import { expiringReservations, unpaidStatuses } from '../domain/order-queues';
 import { AppError } from '../lib/errors';
 import { createSessionToken, hashSessionToken } from '../lib/password';
 import { pageMeta, pageWindow } from '../schemas/catalog.schema';
@@ -19,7 +21,6 @@ const nextStatuses: Partial<Record<OrderStatus, OrderStatus>> = {
   PROCESSING: 'SHIPPED',
   SHIPPED: 'DELIVERED',
 };
-const unpaidStatuses: OrderStatus[] = ['CONFIRMED', 'AWAITING_PAYMENT'];
 
 function canAccess(order: { userId: string | null; guestHash: string | null }, viewer: Viewer) {
   if ('guestHash' in viewer) return order.userId === null && order.guestHash === viewer.guestHash;
@@ -72,22 +73,6 @@ function selectedProduct(product: Product, item: RequestedItem) {
 
 function priceOf(product: Product): number {
   return effectivePriceCents(product.priceCents, product.salePriceCents);
-}
-
-function shippingFor(subtotalCents: number, thresholdCents: number) {
-  const freeShipping = thresholdCents > 0 && subtotalCents >= thresholdCents;
-  return {
-    shippingCostCents: 0,
-    freeShipping,
-    shippingLabel: freeShipping
-      ? 'Frete grátis'
-      : 'Frete ainda não incluído. Ele será informado antes do envio.',
-  };
-}
-
-async function thresholdCents(): Promise<number> {
-  const settings = await prisma.storeSettings.findUnique({ where: { id: 'default' } });
-  return settings?.freeShippingThresholdCents ?? 0;
 }
 
 function lineOf(product: Product | null, requested: RequestedItem) {
@@ -292,8 +277,13 @@ export const orderService = {
       categorySlug: categorySlugOf(byId.get(line.productId)),
     }));
     const subtotalCents = withCovers.reduce((sum, line) => sum + line.lineTotalCents, 0);
-    const threshold = await thresholdCents();
-    const shipping = shippingFor(subtotalCents, threshold);
+    const settings = await prisma.storeSettings.findUnique({ where: { id: 'default' } });
+    const threshold = settings?.freeShippingThresholdCents ?? 0;
+    const shipping = shippingFor(subtotalCents, settings, withCovers.filter(line => line.purchasable).map(line => ({
+      details: byId.get(line.productId)?.catalogDetails,
+      quantity: line.quantity,
+    })));
+
     return {
       lines: withCovers,
       subtotalCents,
@@ -306,7 +296,7 @@ export const orderService = {
 
   async place(
     user: Guest | { id: string; email: string },
-    input: { items: RequestedItem[]; phone: string; address: AddressInput; paymentMethod: string; creditInstallments?: number; expectedCreditTotalCents?: number },
+    input: { items: RequestedItem[]; phone: string; address: AddressInput; paymentMethod: string; creditInstallments?: number; expectedCreditTotalCents?: number; expectedTotalCents?: number },
   ) {
     const requested = mergeItems(input.items);
     const preview = await this.quote(requested);
@@ -348,7 +338,7 @@ export const orderService = {
 
       const subtotalCents = priced.reduce((sum, line) => sum + line.unitPriceCents * line.quantity, 0);
       const settings = await tx.storeSettings.findUnique({ where: { id: 'default' } });
-      const shipping = shippingFor(subtotalCents, settings?.freeShippingThresholdCents ?? 0);
+      const shipping = shippingFor(subtotalCents, settings, priced.map(line => ({ details: line.product.catalogDetails, quantity: line.quantity })));
       const creditInstallments = input.paymentMethod === 'credit' ? input.creditInstallments ?? 1 : null;
       if (creditInstallments !== null && creditInstallments > (settings?.creditMaxInstallments ?? 3)) {
         throw new AppError(422, 'A quantidade de parcelas mudou. Escolha uma opção disponível.', 'CREDIT_TERMS_CHANGED');
@@ -357,6 +347,9 @@ export const orderService = {
       const creditInterestCents = creditInstallments !== null && creditInstallments > 1
         ? Math.round(baseTotalCents * (settings?.creditInterestBps ?? 0) / 10_000) : 0;
       const totalCents = baseTotalCents + creditInterestCents;
+      if (input.expectedTotalCents !== undefined && input.expectedTotalCents !== totalCents) {
+        throw new AppError(409, 'O valor do pedido mudou. Confira o resumo antes de confirmar.', 'ORDER_TOTAL_CHANGED');
+      }
       if (input.expectedCreditTotalCents !== undefined && input.expectedCreditTotalCents !== totalCents) {
         throw new AppError(409, 'O valor do pedido mudou. Confira o resumo antes de confirmar.', 'CREDIT_TOTAL_CHANGED');
       }
@@ -465,7 +458,7 @@ export const orderService = {
     if (result.count !== 1) throw new AppError(409, 'A situação do pedido mudou ou a reserva expirou. Atualize a lista.', 'ORDER_CHANGED');
   },
 
-  async listAdmin(query: { page: number; pageSize: number; q?: string; status: string; startDate?: string; endDate?: string }) {
+  async listAdmin(query: { page: number; pageSize: number; q?: string; status: string; startDate?: string; endDate?: string; expiring?: 'true' }) {
     const window = pageWindow(query.page, query.pageSize);
     const start = query.startDate ? DateTime.fromISO(query.startDate, { zone: env.STORE_TIMEZONE }).startOf('day') : null;
     const end = query.endDate ? DateTime.fromISO(query.endDate, { zone: env.STORE_TIMEZONE }).plus({ days: 1 }).startOf('day') : null;
@@ -475,6 +468,7 @@ export const orderService = {
       ...(query.status !== 'ALL' ? {
         orderStatus: query.status === 'AWAITING_PAYMENT' ? { in: unpaidStatuses } : query.status as OrderStatus,
       } : {}),
+      ...(query.expiring ? expiringReservations(new Date()) : {}),
       ...(start || end ? { createdAt: { ...(start ? { gte: start.toUTC().toJSDate() } : {}), ...(end ? { lt: end.toUTC().toJSDate() } : {}) } } : {}),
       ...(query.q ? {
         OR: [
@@ -488,7 +482,7 @@ export const orderService = {
     const [orders, total] = await prisma.$transaction([
       prisma.order.findMany({
         where,
-        orderBy: { createdAt: 'desc' },
+        orderBy: query.expiring ? [{ reservationExpiresAt: 'asc' }, { id: 'asc' }] : { createdAt: 'desc' },
         skip: window.skip,
         take: window.take,
         include: orderInclude,

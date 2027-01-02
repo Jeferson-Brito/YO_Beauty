@@ -1,0 +1,3 @@
+ALTER TABLE "StoreSettings"
+  ADD COLUMN "shippingBaseCents" INTEGER NOT NULL DEFAULT 0,
+  ADD COLUMN "shippingPerKgCents" INTEGER NOT NULL DEFAULT 0;

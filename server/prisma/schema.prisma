@@ -17,6 +17,7 @@ enum Role {
 }
 
 enum ProductStatus {
+  DRAFT
   ACTIVE
   INACTIVE
   ARCHIVED
@@ -118,6 +119,7 @@ model Category {
 }
 
 model Product {
+  catalogDetails      Json?
   variants Json @default("[]")
   variantStock Json?
   unallocatedStock Int @default(0)
@@ -288,6 +290,8 @@ model StoreSettings {
   freeShippingMessage        String   @default("")
   freeShippingThresholdCents Int      @default(0)
   installmentMessage         String   @default("")
+  shippingBaseCents          Int      @default(0)
+  shippingPerKgCents         Int      @default(0)
   creditMaxInstallments      Int      @default(3)
   creditInterestBps          Int      @default(0)
   supportBarMessage          String   @default("")

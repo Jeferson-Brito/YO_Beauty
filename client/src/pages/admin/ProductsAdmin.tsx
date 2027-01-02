@@ -1,21 +1,24 @@
-import { useToastFeedback } from '../../components/feedback/Toast';
+import { notify, useToastFeedback } from '../../components/feedback/Toast';
 import { ProductMedia, prepareGroups, savePhotos, type Media } from './ProductMedia';
-import { Plus } from 'lucide-react';
+import { ArrowLeft, Check as CheckIcon, Plus } from 'lucide-react';
 import { Pagination } from '../../components/catalog/Pagination';
 import { BrandArt } from '../../components/visuals/BrandArt';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ApiError, apiGet, apiSend } from '../../services/api';
 import type { AdminCategory, AdminProduct, AdminProductSummary, ProductChange, ProductStatus } from '../../types/admin';
 import type { DataResponse, ListResponse } from '../../types/catalog';
 import { centsFromInput, formatBRL, reaisInput } from '../../utils/money';
 import { variantCombinations, variantKey } from '../../utils/variant-stock';
-import { Area, Check, Field, Notice, PageHeader, Panel, Select, TextInput } from './ui';
+import { ProductPreview } from './ProductPreview';
+import { ProductDescriptionEditor } from './ProductDescriptionEditor';
+import { Check, Field, Notice, PageHeader, Panel, Select, TextInput } from './ui';
 
 const statusLabel: Record<ProductStatus, string> = {
   ACTIVE: 'Ativo',
   INACTIVE: 'Inativo',
+  DRAFT: 'Rascunho',
   ARCHIVED: 'Arquivado',
 };
 
@@ -36,21 +39,21 @@ export function ProductListPage() {
     <div>
       <PageHeader
         title="Produtos"
-        hint="Clique em um produto para alterar preço, estoque, categorias e fotos."
         action={<Link to="/admin/produtos/novo" className="btn-cart w-auto shrink-0 gap-2 px-6"><Plus size={16} /> Novo produto</Link>}
       />
       <form
-        className="admin-filter-bar mb-5 flex flex-col gap-3 sm:flex-row sm:items-center"
+        className="admin-filter-bar mb-4 grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto]"
         onSubmit={(event) => {
           event.preventDefault();
           setQuery(term.trim()); setPage(1);
         }}
       >
-        <TextInput value={term} onChange={(event) => setTerm(event.target.value)} placeholder="Buscar por nome ou código" aria-label="Buscar produtos" className="min-w-0 flex-1" />
-        <Select value={status} onChange={(event) => { setStatus(event.target.value as 'ALL' | ProductStatus); setPage(1); }} className="sm:w-40" aria-label="Situação">
+        <TextInput type="search" value={term} onChange={(event) => setTerm(event.target.value)} placeholder="Buscar por nome ou código" aria-label="Buscar produtos" className="min-w-0 flex-1" />
+        <Select value={status} onChange={(event) => { setStatus(event.target.value as 'ALL' | ProductStatus); setPage(1); }} className="col-span-2 row-start-2 min-h-11 sm:col-span-1 sm:row-start-auto sm:w-40" aria-label="Situação">
           <option value="ALL">Todos</option>
           <option value="ACTIVE">Ativos</option>
           <option value="INACTIVE">Inativos</option>
+          <option value="DRAFT">Rascunhos</option>
           <option value="ARCHIVED">Arquivados</option>
         </Select>
         <button type="submit" className="btn-cart w-auto shrink-0 px-6 sm:w-32">Buscar</button>
@@ -66,13 +69,13 @@ export function ProductListPage() {
         {rows.map((product) => {
           const onSale = product.salePriceCents != null && product.salePriceCents < product.priceCents;
           return (
-            <Link key={product.id} to={`/admin/produtos/${product.id}`} className="grid gap-3 border-t border-blush-100 px-4 py-3.5 transition first:border-t-0 hover:bg-blush-50 sm:grid-cols-[minmax(0,1fr)_8rem_8rem_7rem] sm:items-center sm:gap-4">
-              <span className="flex min-w-0 items-center gap-3">
+            <Link key={product.id} to={`/admin/produtos/${product.id}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 border-t border-blush-100 px-3 py-3 transition first:border-t-0 hover:bg-blush-50 sm:grid-cols-[minmax(0,1fr)_8rem_8rem_7rem] sm:items-center sm:gap-4">
+              <span className="col-span-2 flex min-w-0 items-center gap-3 sm:col-span-1">
                 <span className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-2xl border border-blush-200 bg-blush-50">
                   <BrandArt label={product.name} imageUrl={product.coverImageUrl} alt="" fit="contain" className="p-1" />
                 </span>
                 <span className="min-w-0">
-                  <span className="block truncate font-medium text-ink-900">{product.name}</span>
+                  <span className="block break-words font-medium text-ink-900">{product.name}</span>
                   <span className="mt-0.5 block text-xs text-ink-500">{product.sku}</span>
                   {product.featured || product.isNewArrival ? (
                     <span className="mt-1 flex flex-wrap gap-1">
@@ -86,10 +89,10 @@ export function ProductListPage() {
                 {onSale ? <span className="mr-2 text-xs text-ink-500 line-through">{formatBRL(product.priceCents)}</span> : null}
                 <span className="font-semibold text-price">{formatBRL(onSale ? product.effectivePriceCents : product.priceCents)}</span>
               </span>
-              <span className={`text-sm ${product.stockQuantity === 0 ? 'font-medium text-magenta-700' : 'text-ink-700'}`}>
+              <span className={`text-right text-sm sm:text-left ${product.stockQuantity === 0 ? 'font-medium text-magenta-700' : 'text-ink-700'}`}>
                 {product.stockQuantity === 0 ? 'Sem estoque' : `${product.stockQuantity} em estoque`}
               </span>
-              <StatusPill status={product.status} />
+              <span className="col-span-2 sm:col-span-1"><StatusPill status={product.status} /></span>
             </Link>
           );
         })}
@@ -110,7 +113,21 @@ function StatusPill({ status }: { status: ProductStatus }) {
   return <span className={`inline-flex w-fit rounded-full px-2.5 py-1 text-[11px] font-semibold tracking-wide uppercase ${tone}`}>{statusLabel[status]}</span>;
 }
 
+const dimensions = [
+  ['weightKg', 'Peso (kg)', '0,200'],
+  ['lengthCm', 'Comprimento (cm)', '15'],
+  ['widthCm', 'Largura (cm)', '10'],
+  ['heightCm', 'Altura (cm)', '5'],
+] as const;
+
+type Dimension = typeof dimensions[number][0];
+
 type Draft = {
+  sku: string;
+  brand: string;
+  tags: string;
+  dimensions: Record<Dimension, string>;
+
   name: string;
   slug: string;
   description: string;
@@ -128,6 +145,15 @@ type Draft = {
 function draftFrom(product?: AdminProduct): Draft {
   const primary = product?.categories.find((category) => category.isPrimary) ?? product?.categories[0];
   return {
+    sku: product?.sku ?? '',
+    brand: product?.catalogDetails?.brand ?? '',
+    tags: product?.catalogDetails?.tags ?? '',
+    dimensions: {
+      weightKg: String(product?.catalogDetails?.weightKg ?? ''),
+      lengthCm: String(product?.catalogDetails?.lengthCm ?? ''),
+      widthCm: String(product?.catalogDetails?.widthCm ?? ''),
+      heightCm: String(product?.catalogDetails?.heightCm ?? ''),
+    },
     name: product?.name ?? '',
     slug: product?.slug ?? '',
     description: product?.description ?? '',
@@ -173,6 +199,7 @@ function ProductForm({ product, photoError = '' }: { product?: AdminProduct; pho
   });
   const [draft, setDraft] = useState<Draft>(() => draftFrom(product));
   const [error, setError] = useState(photoError);
+  const errorRef = useRef<HTMLDivElement>(null);
   const [saved, setSaved] = useState('');
   useToastFeedback(saved, 'success');
   const [saving, setSaving] = useState(false);
@@ -196,28 +223,38 @@ function ProductForm({ product, photoError = '' }: { product?: AdminProduct; pho
     setDraft((current) => ({ ...current, ...partial }));
   }
 
+  function invalid(message: string, id?: string) {
+    setError(message);
+    requestAnimationFrame(() => {
+      const target = (id ? document.getElementById(id) : null) ?? errorRef.current;
+      target?.focus();
+      target?.scrollIntoView({ block: 'center' });
+    });
+  }
+
   async function save() {
+    if (saving) return;
     setError('');
     setSaved('');
-    const priceCents = centsFromInput(draft.price);
+    if (draft.name.trim().length < 2) return invalid('Informe um nome com pelo menos dois caracteres.', 'product-name');
+    if (!draft.primaryId) return invalid('Escolha a categoria principal.', 'product-category');
+    if (draft.description.length > 5000) return invalid('Reduza a descrição para até 5.000 caracteres.', 'product-description');
+    if (!draft.description.trim()) return invalid('Preencha a descrição do produto.', 'product-description');
+    const priceCents = draft.price.trim() ? centsFromInput(draft.price) : null;
     const salePriceCents = draft.sale.trim() ? centsFromInput(draft.sale) : null;
     const stockQuantity = totalStock;
     if (priceCents == null || salePriceCents === null && draft.sale.trim()) {
-      setError('Informe os preços com vírgula, por exemplo 29,90.');
+      invalid('Informe um preço válido, por exemplo 29,90.', priceCents == null ? 'product-price' : 'product-sale');
       return;
     }
     if (!Number.isInteger(stockQuantity) || stockQuantity < 0 || stockQuantity > 1_000_000 ||
       variantStock?.some(row => !Number.isInteger(row.quantity) || row.quantity < 0) ||
       trackVariants && (!Number.isInteger(Number(unallocated)) || Number(unallocated) < 0 || Number(unallocated) > 1_000_000)) {
-      setError('Use quantidades inteiras e não negativas, com até 1.000.000 de unidades no total.');
+      invalid('Use quantidades inteiras e não negativas, com até 1.000.000 de unidades no total.', 'product-stock');
       return;
     }
     if (trackVariants && !combinations.length) {
       setError('Preencha as opções e mantenha até 100 combinações para controlar o estoque por variação.');
-      return;
-    }
-    if (!draft.primaryId) {
-      setError('Escolha a categoria.');
       return;
     }
     const unique = (rows: {name: string}[]) => rows.every(r => r.name.trim()) && new Set(rows.map(r => r.name.trim().toLocaleLowerCase('pt-BR'))).size === rows.length;
@@ -225,9 +262,20 @@ function ProductForm({ product, photoError = '' }: { product?: AdminProduct; pho
       setError('Preencha os nomes das variações e opções sem repetir nomes no mesmo grupo.');
       return;
     }
+    const measurements = {} as Record<Dimension, number | null>;
+    for (const [key, label] of dimensions) {
+      const raw = draft.dimensions[key].trim();
+      const value = raw ? Number(raw.replace(',', '.')) : null;
+      if (value != null && (!Number.isFinite(value) || value <= 0 || value > 100000)) {
+        return invalid(`Informe um valor positivo de até 100.000 em ${label}.`, `product-${key}`);
+      }
+      measurements[key] = value;
+    }
     setSaving(true);
     const body = {
       name: draft.name,
+      sku: draft.sku || undefined,
+      catalogDetails: { brand: draft.brand, tags: draft.tags, ...measurements },
       slug: draft.slug || undefined,
       description: draft.description,
       shortDescription: draft.shortDescription || null,
@@ -254,7 +302,8 @@ function ProductForm({ product, photoError = '' }: { product?: AdminProduct; pho
       }
       await queryClient.invalidateQueries();
       if (!product) {
-        navigate('/admin/produtos/' + response.data.id, { state: { photoError: photoMessage } });
+        if (!photoMessage) notify('Produto cadastrado.');
+        navigate('/admin/produtos/' + response.data.id, { replace: true, state: { photoError: photoMessage } });
         return;
       }
       const fresh = await apiGet<DataResponse<AdminProduct>>('/api/admin/products/' + product.id);
@@ -275,71 +324,111 @@ function ProductForm({ product, photoError = '' }: { product?: AdminProduct; pho
   }
 
   return (
-    <div className="space-y-4">
-      <Link to="/admin/produtos" className="text-link text-sm">Voltar para a lista</Link>
-      <PageHeader title={draft.name.trim() || 'Novo produto'} hint={product ? `Código do produto: ${product.sku}` : 'O código do produto será gerado ao salvar.'} action={
-        <button type="button" className="btn-cart w-auto px-6" disabled={saving} onClick={() => void save()}>
-          {saving ? 'Salvando…' : 'Salvar produto'}
-        </button>
+    <form className="mx-auto max-w-[1200px] space-y-3 [&_.admin-panel]:rounded-xl [&_.admin-panel]:p-4 [&_.admin-panel>div:first-child]:mb-3 xl:[&_.field]:min-h-8 xl:[&_.field]:rounded-md xl:[&_.field]:py-1 xl:[&_.field]:text-xs xl:[&_.admin-field]:text-xs" onSubmit={event => { event.preventDefault(); void save(); }}>
+      <Link to="/admin/produtos" className="text-link inline-flex min-h-11 items-center gap-2 text-sm"><ArrowLeft size={16} aria-hidden /> Voltar para a lista</Link>
+      <PageHeader title={product ? 'Editar produto' : 'Novo produto'} hint={product ? `${product.name} · ${product.sku}` : undefined} action={
+        <div className="hidden items-center gap-2 xl:flex">
+          <Link to="/admin/produtos" className="admin-secondary-button min-h-11">Cancelar</Link>
+          <button type="submit" className="btn-cart min-h-11 w-auto gap-2 px-5" disabled={saving}><CheckIcon size={16} aria-hidden />{saving ? 'Salvando…' : 'Salvar produto'}</button>
+        </div>
       } />
+      <ProductPreview name={draft.name} category={categories.data?.data.find(category => category.id === draft.primaryId)?.name}
+        shortDescription={draft.shortDescription} description={draft.description} price={centsFromInput(draft.price)}
+        sale={draft.sale.trim() ? centsFromInput(draft.sale) : null} stock={totalStock} media={media} />
+      <fieldset disabled={saving} className="grid min-w-0 items-start gap-4 xl:grid-rows-[auto_1fr] xl:grid-cols-[minmax(0,2.05fr)_minmax(16rem,1fr)]">
       <Panel title="Identificação">
         <div className="grid gap-4 md:grid-cols-2">
-          <Field label="Nome">
-            <TextInput value={draft.name} onChange={(event) => patch({ name: event.target.value })} />
+          <Field label="Nome do produto">
+            <TextInput id="product-name" value={draft.name} maxLength={120} placeholder="Ex. Batom Matte Intenso 4 g" onChange={event => patch({ name: event.target.value })} />
           </Field>
-          <Field label="Slug" hint="Deixe em branco para gerar a partir do nome.">
-            <TextInput value={draft.slug} onChange={(event) => patch({ slug: event.target.value })} />
+          <Field label="Slug (URL)">
+            <TextInput maxLength={80} placeholder={draft.name.trim().normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0,80) || 'Gerado automaticamente'} value={draft.slug} onChange={event => patch({ slug: event.target.value })} />
           </Field>
           <div className="md:col-span-2">
-            <Field label="Descrição curta">
-              <TextInput value={draft.shortDescription} onChange={(event) => patch({ shortDescription: event.target.value })} />
+            <Field label="Descrição curta (opcional)">
+              <TextInput maxLength={240} placeholder="Resumo para a vitrine" value={draft.shortDescription} onChange={event => patch({ shortDescription: event.target.value })} />
             </Field>
           </div>
           <div className="md:col-span-2">
-            <Field label="Descrição">
-              <Area value={draft.description} onChange={(event) => patch({ description: event.target.value })} />
-            </Field>
+            <ProductDescriptionEditor value={draft.description} onChange={description => patch({ description })} />
           </div>
         </div>
       </Panel>
-      <Panel title="Preço e estoque">
-        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <ProfileFact label="Preço">
-            <TextInput value={draft.price} onChange={(event) => patch({ price: event.target.value })} placeholder="29,90" aria-label="Preço" />
-            <span className="mt-2 block text-[11px] tracking-[0.12em] text-ink-500 uppercase">Promocional</span>
-            <TextInput className="mt-1" value={draft.sale} onChange={(event) => patch({ sale: event.target.value })} placeholder="Opcional" aria-label="Preço promocional" />
-          </ProfileFact>
-          <ProfileFact label="Estoque">
-            {trackVariants ? <p className="py-2 text-sm">{totalStock} disponíveis nas variações</p>
-              : <TextInput value={draft.stock} onChange={(event) => patch({ stock: event.target.value })} inputMode="numeric" aria-label="Estoque" />}
-          </ProfileFact>
-          <ProfileFact label="Categoria">
-            <Select
-              value={draft.primaryId}
-              aria-label="Categoria"
-              onChange={(event) => {
-                const primaryId = event.target.value;
-                patch({ primaryId, categoryIds: primaryId ? [primaryId] : [] });
-              }}
-            >
-              <option value="">Escolha</option>
-              {categories.data?.data.map((category) => (
-                <option key={category.id} value={category.id}>{category.name}</option>
-              ))}
-            </Select>
-          </ProfileFact>
-          <ProfileFact label="Situação">
-            <Select value={draft.status} aria-label="Situação" onChange={(event) => patch({ status: event.target.value as ProductStatus })}>
-              <option value="ACTIVE">Ativo</option>
-              <option value="INACTIVE">Inativo</option>
-              <option value="ARCHIVED">Arquivado</option>
-            </Select>
-          </ProfileFact>
-        </dl>
+      <div className="grid min-w-0 gap-4 xl:col-start-2 xl:row-span-2 xl:row-start-1">
+      <Panel title="Status do produto">
+        <fieldset>
+          <legend className="mb-1 text-sm font-medium">Situação</legend>
+          <div className="grid grid-cols-3 gap-1 rounded-lg bg-blush-50 p-1">
+            {(['ACTIVE', 'DRAFT', 'INACTIVE', ...(product?.status === 'ARCHIVED' ? ['ARCHIVED'] : [])] as ProductStatus[]).map(value => (
+              <label key={value} className="flex min-h-10 cursor-pointer items-center justify-center gap-1 rounded-md px-1 text-xs has-checked:bg-white has-checked:font-semibold has-checked:text-magenta-700 focus-within:outline-2">
+                <input type="radio" name="product-status" className="sr-only" checked={draft.status === value} onChange={() => patch({ status: value as ProductStatus })} />
+                {draft.status === value && <CheckIcon aria-hidden size={12} />}{statusLabel[value]}
+              </label>
+            ))}
+          </div>
+          <label className="mt-2 flex items-center gap-2 text-xs">
+            <input type="checkbox" role="switch" className="peer sr-only" checked={draft.status === 'ACTIVE'} onChange={event => patch({ status: event.target.checked ? 'ACTIVE' : 'INACTIVE' })} />
+            <span aria-hidden className="relative h-3.5 w-6 rounded-full bg-zinc-400 after:absolute after:left-0.5 after:top-0.5 after:size-2.5 after:rounded-full after:bg-white peer-checked:bg-magenta-700 peer-checked:after:translate-x-2.5 peer-focus-visible:outline-2" />
+            Visível na loja online
+          </label>
+        </fieldset>
+        <div className="mt-3 flex flex-wrap gap-x-4">
+          <Check label="Produto em destaque" checked={draft.featured} onChange={(featured) => patch({ featured })} />
+          <Check label="Lançamento" checked={draft.isNewArrival} onChange={(isNewArrival) => patch({ isNewArrival })} />
+        </div>
       </Panel>
-      {error ? <Notice>{error}</Notice> : null}
-      <Panel title="Fotos e variações">
-        <ProductMedia value={media} change={setMedia} busy={saving} />
+        <Panel title="Categorias e organização">
+          <div className="space-y-2">
+          <Field label="Categoria">
+            <Select id="product-category" value={draft.primaryId} onChange={event => {
+              const primaryId = event.target.value;
+              patch({ primaryId, categoryIds: [...new Set([...draft.categoryIds.filter(id => id !== draft.primaryId), primaryId].filter(Boolean))] });
+            }}>
+              <option value="">{categories.isPending ? 'Carregando categorias…' : 'Selecione uma categoria'}</option>
+              {categories.data?.data.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}
+            </Select>
+          </Field>
+          <Field label="Marca / Fabricante"><TextInput value={draft.brand} maxLength={120} placeholder="Ex. Yo Beauty" onChange={event => patch({ brand: event.target.value })} /></Field>
+          <Field label="Tags"><TextInput value={draft.tags} maxLength={240} placeholder="Ex. vegano, batom, matte" onChange={event => patch({ tags: event.target.value })} /></Field>
+          </div>
+        {categories.isError && <button type="button" className="admin-secondary-button mt-3" onClick={() => void categories.refetch()}>Tentar carregar categorias</button>}
+        </Panel>
+        <Panel title="Dimensões e peso (para cálculo de frete)">
+          <div className="grid grid-cols-2 gap-2">
+            {dimensions.map(([key, label, placeholder]) => (
+              <Field key={key} label={label}>
+                <TextInput id={`product-${key}`} inputMode="decimal" value={draft.dimensions[key]} placeholder={placeholder}
+                  onChange={event => patch({ dimensions: { ...draft.dimensions, [key]: event.target.value } })} />
+              </Field>
+            ))}
+          </div>
+        </Panel>
+      </div>
+      <div className="grid min-w-0 gap-4 xl:col-start-1">
+      <Panel title={`Fotos do produto · ${media.photos.length} de 5`}>
+        <ProductMedia value={media} change={setMedia} busy={saving} section="photos" />
+      </Panel>
+      <Panel title="Preço e estoque">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Field label="Preço de venda (R$)">
+            <TextInput id="product-price" inputMode="decimal" value={draft.price} onChange={event => patch({ price: event.target.value })} placeholder="29,90" />
+          </Field>
+          <Field label="Preço promocional (R$)">
+            <TextInput id="product-sale" inputMode="decimal" value={draft.sale} onChange={event => patch({ sale: event.target.value })} placeholder="Opcional" />
+          </Field>
+          {trackVariants ? <p className="col-span-2 text-sm">{totalStock} disponíveis nas variações</p> :
+            <Field label="Estoque">
+              <div className="flex items-center rounded-md border border-blush-200">
+                <button type="button" aria-label="Diminuir estoque" className="min-h-9 min-w-8" onClick={() => patch({ stock: String(Math.max(0, (Number(draft.stock) || 0) - 1)) })}>−</button>
+                <TextInput id="product-stock" inputMode="numeric" className="min-w-0 text-center" value={draft.stock} onChange={event => patch({ stock: event.target.value })} />
+                <button type="button" aria-label="Aumentar estoque" className="min-h-9 min-w-8" onClick={() => patch({ stock: String(Math.min(1000000, (Number(draft.stock) || 0) + 1)) })}>+</button>
+              </div>
+            </Field>}
+          <Field label="SKU / Código do produto"><TextInput maxLength={40} value={draft.sku} placeholder="Gerado ao salvar" onChange={event => patch({ sku: event.target.value })} /></Field>
+        </div>
+      </Panel>
+      <Panel title="Variações">
+        <ProductMedia value={media} change={setMedia} busy={saving} section="variants" />
         {hasOptions && (
           <section className="mt-6 border-t border-blush-100 pt-5" aria-label="Estoque por variação">
             <Check label="Controlar estoque por variação" checked={separateStock} onChange={setSeparateStock} />
@@ -373,13 +462,11 @@ function ProductForm({ product, photoError = '' }: { product?: AdminProduct; pho
           </section>
         )}
       </Panel>
+
+
       {saved ? <p className="text-sm text-ink-700">{saved}</p> : null}
-      <Panel title="Destaque e lançamento">
-        <div className="flex flex-wrap gap-4">
-          <Check label="Produto em destaque" checked={draft.featured} onChange={(featured) => patch({ featured })} />
-          <Check label="Lançamento" checked={draft.isNewArrival} onChange={(isNewArrival) => patch({ isNewArrival })} />
-        </div>
-      </Panel>
+      </div>
+      </fieldset>
       {product && changes.data ? (
         <Panel title="Histórico">
           {changes.data.data.length === 0 ? <p className="text-sm text-ink-500">Ainda não há alterações.</p> : null}
@@ -394,16 +481,12 @@ function ProductForm({ product, photoError = '' }: { product?: AdminProduct; pho
           </ul>
         </Panel>
       ) : null}
-    </div>
+      <div className={`sticky bottom-0 z-10 space-y-2 border-t border-blush-200 bg-white px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:flex sm:items-center sm:justify-end sm:gap-4 sm:space-y-0 ${error ? '' : 'xl:hidden'}`}>
+        {error && <div ref={errorRef} tabIndex={-1}><Notice>{error}</Notice></div>}
+        <button type="submit" className="btn-cart min-h-11 sm:w-auto sm:px-6 xl:hidden" disabled={saving}>
+          {saving ? 'Salvando…' : product ? 'Salvar alterações' : 'Cadastrar produto'}
+        </button>
+      </div>
+    </form>
   );
 }
-
-function ProfileFact({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="rounded-2xl bg-blush-50 px-3 py-3">
-      <dt className="text-[11px] tracking-[0.12em] text-ink-500 uppercase">{label}</dt>
-      <dd className="mt-2">{children}</dd>
-    </div>
-  );
-}
-

@@ -21,6 +21,7 @@ export const checkoutSchema = quoteSchema.extend({
     errorMap: () => ({ message: 'Escolha a forma de pagamento.' }),
   }),
   creditInstallments: z.number().int().min(1).max(24).optional(),
+  expectedTotalCents: z.number().int().nonnegative().optional(),
   expectedCreditTotalCents: z.number().int().nonnegative().optional(),
   address: z.object({
     recipientName: z.string().trim().min(2).max(80),
@@ -42,6 +43,7 @@ export const checkoutSchema = quoteSchema.extend({
 });
 
 export const orderListSchema = z.object({
+  expiring: z.enum(['true']).optional(),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(50).default(20),
   status: z.enum(['ALL', 'CONFIRMED', 'AWAITING_PAYMENT', 'PAID_AWAITING_PROCESSING', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED']).default('ALL'),

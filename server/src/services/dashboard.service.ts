@@ -4,6 +4,7 @@ import { averageDaysBetweenPurchases, classifyCustomer, parseLoyaltyRules, type 
 import { countOrdersByStatus, isRevenueOrder, percentChange, conversionRate } from '../domain/metrics';
 import { anchoredCards, previousEquivalent, resolvePeriod, type PeriodPreset, type TimeRange } from '../domain/periods';
 import { salesRepository } from '../repositories/sales.repository';
+import { expiringReservations, unpaidStatuses } from '../domain/order-queues';
 
 const SEGMENTS: CustomerSegment[] = ['NEW', 'FIRST_PURCHASE', 'RECURRING', 'VIP', 'INACTIVE'];
 
@@ -21,6 +22,14 @@ function daysOf(range: TimeRange): string[] {
 
 function orderFilter(start: Date, end: Date) {
   return { createdAt: { gte: start, lt: end }, orderStatus: { not: 'CANCELLED' as const } };
+}
+
+function paymentValue(order: { orderStatus: string; paymentStatus: string; totalCents: number; refundedAmountCents: number }) {
+  if (order.orderStatus === 'CANCELLED') return { paid: 0, pending: 0 };
+  if (order.paymentStatus === 'PAID' || order.paymentStatus === 'PARTIALLY_REFUNDED') {
+    return { paid: Math.max(0, order.totalCents - order.refundedAmountCents), pending: 0 };
+  }
+  return { paid: 0, pending: order.paymentStatus === 'PENDING' && unpaidStatuses.some(status => status === order.orderStatus) ? order.totalCents : 0 };
 }
 
 function csvCell(value: string | number): string {
@@ -44,12 +53,21 @@ export const dashboardService = {
     const previousSales = await salesRepository.summarizeConfirmed(previous.start, previous.end);
     const created = await prisma.order.findMany({
       where: { createdAt: { gte: range.start, lt: range.end } },
-      select: { orderStatus: true },
+      select: { orderStatus: true, paymentStatus: true, totalCents: true, refundedAmountCents: true },
     });
     const counts = countOrdersByStatus(created);
+    const confirmedPayments = created.filter(order => order.orderStatus !== 'CANCELLED' &&
+      (order.paymentStatus === 'PAID' || order.paymentStatus === 'PARTIALLY_REFUNDED'));
+    const pendingPayments = created.filter(order => unpaidStatuses.some(status => status === order.orderStatus) &&
+      order.paymentStatus === 'PENDING');
+    const [queues, expiring] = await Promise.all([
+      prisma.order.groupBy({ by: ['orderStatus'], _count: { _all: true } }),
+      prisma.order.count({ where: expiringReservations(new Date()) }),
+    ]);
+    const queueCounts = new Map(queues.map(row => [row.orderStatus, row._count._all]));
     const registeredCustomers = await prisma.user.count({ where: { role: 'CLIENT' } });
     const newCustomers = await prisma.user.count({
-      where: { role: 'CLIENT', createdAt: { gte: cards.monthWindow.start, lt: cards.monthWindow.end } },
+      where: { role: 'CLIENT', createdAt: { gte: range.start, lt: range.end } },
     });
     const loyalty = await loyaltySnapshot(range, settings.loyaltyRules);
     const traffic = await trafficSnapshot(range);
@@ -63,6 +81,9 @@ export const dashboardService = {
         start: range.start.toISOString(),
         end: range.end.toISOString(),
         referenceDate: range.referenceDate,
+        timeZone: range.timeZone,
+        previousStart: previous.start.toISOString(),
+        previousEnd: previous.end.toISOString(),
       },
       cards: {
         day: cards.day,
@@ -71,6 +92,10 @@ export const dashboardService = {
         total: cards.total,
       },
       summary: {
+        paidCents: confirmedPayments.reduce((total, order) => total + paymentValue(order).paid, 0),
+        paidCount: confirmedPayments.length,
+        pendingCents: pendingPayments.reduce((total, order) => total + order.totalCents, 0),
+        pendingCount: pendingPayments.length,
         revenueCents: current.revenueCents,
         revenueChange: percentChange(current.revenueCents, previousSales.revenueCents),
         confirmedOrders: current.confirmedOrders,
@@ -90,6 +115,12 @@ export const dashboardService = {
         pageViews: traffic.pageViews,
         conversion: conversionRate(current.distinctCustomers, traffic.visitors),
       },
+      operations: {
+        pending: unpaidStatuses.reduce((count, status) => count + (queueCounts.get(status) ?? 0), 0),
+        expiring,
+        preparing: queueCounts.get('PAID_AWAITING_PROCESSING') ?? 0,
+        shipping: queueCounts.get('PROCESSING') ?? 0,
+      },
       series,
       productsByQuantity: rankings.byQuantity,
       productsByRevenue: rankings.byRevenue,
@@ -105,8 +136,8 @@ export const dashboardService = {
   async csv(input: { preset: PeriodPreset; startDate?: string; endDate?: string }) {
     const report = await this.build(input);
     const lines = [
-      ['data', 'faturamento_centavos', 'vendas_confirmadas'].join(','),
-      ...report.series.map((row) => [csvCell(row.date), csvCell(row.revenueCents), csvCell(row.confirmedOrders)].join(',')),
+      ['data_criacao', 'valor_pedidos_centavos', 'pedidos_ativos', 'pagamentos_confirmados_centavos', 'valor_pendente_centavos'].join(','),
+      ...report.series.map(row => [row.date, row.revenueCents, row.confirmedOrders, row.paidCents, row.pendingCents].map(csvCell).join(',')),
     ];
     return `\uFEFF${lines.join('\n')}\n`;
   },
@@ -133,18 +164,24 @@ async function cardWindows(range: TimeRange) {
 }
 
 async function dailySeries(range: TimeRange) {
-  const orders = await prisma.order.findMany({ where: orderFilter(range.start, range.end), select: { createdAt: true, totalCents: true, orderStatus: true } });
-  const byDay = new Map<string, { revenueCents: number; count: number }>();
+  const orders = await prisma.order.findMany({
+    where: orderFilter(range.start, range.end),
+    select: { createdAt: true, totalCents: true, orderStatus: true, paymentStatus: true, refundedAmountCents: true },
+  });
+  const byDay = new Map<string, { revenueCents: number; confirmedOrders: number; paidCents: number; pendingCents: number }>();
   for (const order of orders) {
     if (!isRevenueOrder(order)) continue;
     const day = DateTime.fromJSDate(order.createdAt, { zone: range.timeZone }).toISODate();
     if (!day) continue;
-    const bucket = byDay.get(day) ?? { revenueCents: 0, count: 0 };
+    const bucket = byDay.get(day) ?? { revenueCents: 0, confirmedOrders: 0, paidCents: 0, pendingCents: 0 };
+    const payment = paymentValue(order);
     bucket.revenueCents += order.totalCents;
-    bucket.count++;
+    bucket.confirmedOrders++;
+    bucket.paidCents += payment.paid;
+    bucket.pendingCents += payment.pending;
     byDay.set(day, bucket);
   }
-  return daysOf(range).map(date => ({ date, revenueCents: byDay.get(date)?.revenueCents ?? 0, confirmedOrders: byDay.get(date)?.count ?? 0 }));
+  return daysOf(range).map(date => ({ date, ...(byDay.get(date) ?? { revenueCents: 0, confirmedOrders: 0, paidCents: 0, pendingCents: 0 }) }));
 }
 
 async function rankingsOf(range: TimeRange) {
@@ -152,24 +189,32 @@ async function rankingsOf(range: TimeRange) {
     where: { order: orderFilter(range.start, range.end) },
     select: {
       productNameSnapshot: true,
+      skuSnapshot: true,
+      productId: true,
       quantity: true,
       lineTotalCents: true,
       order: { select: { orderStatus: true, totalCents: true } },
       product: {
         select: {
+          name: true,
+          sku: true,
           categories: { where: { isPrimary: true }, select: { category: { select: { name: true } } } },
         },
       },
     },
   });
-  const products = new Map<string, { name: string; quantity: number; revenueCents: number }>();
+  const products = new Map<string, { name: string; sku: string; productId: string | null; quantity: number; revenueCents: number }>();
   const categories = new Map<string, { name: string; quantity: number; revenueCents: number }>();
   for (const line of lines) {
     if (!isRevenueOrder(line.order)) continue;
-    const product = products.get(line.productNameSnapshot) ?? { name: line.productNameSnapshot, quantity: 0, revenueCents: 0 };
+    const key = line.productId ?? line.skuSnapshot;
+    const product = products.get(key) ?? {
+      name: line.product?.name ?? line.productNameSnapshot, sku: line.product?.sku ?? line.skuSnapshot,
+      productId: line.productId, quantity: 0, revenueCents: 0,
+    };
     product.quantity += line.quantity;
     product.revenueCents += line.lineTotalCents;
-    products.set(line.productNameSnapshot, product);
+    products.set(key, product);
     const categoryName = line.product?.categories[0]?.category.name ?? 'Sem categoria';
     const category = categories.get(categoryName) ?? { name: categoryName, quantity: 0, revenueCents: 0 };
     category.quantity += line.quantity;
@@ -250,13 +295,13 @@ async function stockSnapshot(threshold: number) {
   const [low, out] = await Promise.all([
     prisma.product.findMany({
       where: { status: 'ACTIVE', stockQuantity: { gt: 0, lte: threshold } },
-      select: { name: true, sku: true, stockQuantity: true },
+      select: { id: true, name: true, sku: true, stockQuantity: true },
       orderBy: { stockQuantity: 'asc' },
       take: 8,
     }),
     prisma.product.findMany({
       where: { status: 'ACTIVE', stockQuantity: 0 },
-      select: { name: true, sku: true, stockQuantity: true },
+      select: { id: true, name: true, sku: true, stockQuantity: true },
       orderBy: { name: 'asc' },
       take: 8,
     }),

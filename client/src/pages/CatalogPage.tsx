@@ -1,3 +1,4 @@
+import { ProductDescription } from '../components/catalog/ProductDescription';
 import { notify } from '../components/feedback/Toast';
 import { productDetailQuery } from '../components/catalog/productDetailQuery';
 import { SponsoredBanner } from '../components/catalog/SponsoredBanner';
@@ -493,7 +494,7 @@ export function ProductPage() {
       {item.description && item.description !== item.shortDescription && (
         <section className="mt-8 rounded-3xl border border-blush-200 bg-white p-5 sm:p-7">
           <h2 className="type-section">Detalhes do produto</h2>
-          <p className="mt-3 max-w-3xl whitespace-pre-line break-words leading-7 text-ink-700">{item.description}</p>
+          <div className="mt-3 max-w-3xl"><ProductDescription value={item.description} /></div>
         </section>
       )}
 

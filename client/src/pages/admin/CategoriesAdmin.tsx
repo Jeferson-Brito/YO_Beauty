@@ -36,6 +36,7 @@ const empty: Draft = {
 const statusLabel: Record<ProductStatus, string> = {
   ACTIVE: 'Ativo',
   INACTIVE: 'Inativo',
+  DRAFT: 'Rascunho',
   ARCHIVED: 'Arquivado',
 };
 

@@ -163,6 +163,7 @@ export function CheckoutPage() {
         items: cart.map((line) => ({ productId: line.productId ?? line.id, selection: line.selection, quantity: line.quantity })),
         phone: form.phone,
         paymentMethod,
+        expectedTotalCents: baseTotal + interest,
         ...(paymentMethod === 'credit' ? { creditInstallments: selectedInstallments, expectedCreditTotalCents: baseTotal + interest } : {}),
         address: {
           recipientName: form.recipientName,

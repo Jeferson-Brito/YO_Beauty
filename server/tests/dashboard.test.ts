@@ -67,6 +67,10 @@ describe('dashboard comercial', () => {
     expect(report.status).toBe(200);
     expect(report.body.data.summary.revenueCents).toBe(5980);
     expect(report.body.data.summary.confirmedOrders).toBe(2);
+    expect(report.body.data.summary).toMatchObject({ paidCents: 0, paidCount: 0, pendingCents: 5980, pendingCount: 2 });
+    expect(report.body.data.operations).toMatchObject({ pending: 2, expiring: 2, preparing: 0 });
+    const expiring = await admin.get('/api/admin/orders?expiring=true').expect(200);
+    expect(expiring.body.meta.total).toBe(2);
     expect(report.body.data.summary.conversion).toBeNull();
     expect(report.body.data.productsByQuantity[0].name).toBe('Gloss Labial Brilho Intenso');
     expect(report.body.data.cards.total.change).toBeNull();
@@ -74,9 +78,13 @@ describe('dashboard comercial', () => {
     const csv = await admin.get('/api/admin/dashboard.csv?preset=today');
     expect(csv.status).toBe(200);
     expect(csv.headers['content-type']).toContain('text/csv');
-    expect(csv.text).toContain('faturamento_centavos');
+    expect(csv.text).toContain('valor_pedidos_centavos');
     expect(csv.text).toContain('5980');
-    expect(csv.text).toContain('vendas_confirmadas');
+    expect(csv.text).toContain('pagamentos_confirmados_centavos');
+    await admin.patch(`/api/admin/orders/${paid.body.data.id}/status`).send({ from: 'AWAITING_PAYMENT' }).expect(200);
+    const withPayment = await admin.get('/api/admin/dashboard?preset=last_30_days').expect(200);
+    expect(withPayment.body.data.summary).toMatchObject({ paidCents: 2990, paidCount: 1, pendingCents: 2990, pendingCount: 1 });
+    expect(withPayment.body.data.operations).toMatchObject({ pending: 1, expiring: 1, preparing: 1 });
     expect(pending.body.data.paymentMethod).toBe('pix');
     const byClient = await buyer.post(`/api/orders/${pending.body.data.id}/cancel`);
     expect(byClient.status).toBe(200);

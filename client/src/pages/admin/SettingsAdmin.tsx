@@ -18,6 +18,8 @@ type SettingsDraft = {
   contactPhone: string;
   freeShippingMessage: string;
   freeShipping: string;
+  shippingBase: string;
+  shippingPerKg: string;
   installmentMessage: string;
   creditMaxInstallments: string;
   creditInterest: string;
@@ -48,6 +50,8 @@ function fromSettings(settings: AdminSettings): SettingsDraft {
     contactPhone: settings.contactPhone,
     freeShippingMessage: settings.freeShippingMessage,
     freeShipping: reaisInput(settings.freeShippingThresholdCents),
+    shippingBase: reaisInput(settings.shippingBaseCents ?? 0),
+    shippingPerKg: reaisInput(settings.shippingPerKgCents ?? 0),
     installmentMessage: settings.installmentMessage,
     creditMaxInstallments: String(settings.creditMaxInstallments ?? 3),
     creditInterest: reaisInput(settings.creditInterestBps ?? 0),
@@ -98,6 +102,12 @@ function SettingsForm({ initial }: { initial: AdminSettings }) {
     setError('');
     setSaved('');
     const freeShippingThresholdCents = centsFromInput(draft.freeShipping);
+    const shippingBaseCents = centsFromInput(draft.shippingBase);
+    const shippingPerKgCents = centsFromInput(draft.shippingPerKg);
+    if (shippingBaseCents == null || shippingPerKgCents == null || shippingBaseCents > 100000 || shippingPerKgCents > 100000) {
+      setError('Informe tarifas de frete entre R$ 0,00 e R$ 1.000,00.');
+      return;
+    }
     const creditMaxInstallments = Number(draft.creditMaxInstallments);
     const creditInterestBps = centsFromInput(draft.creditInterest);
     if (freeShippingThresholdCents == null) {
@@ -119,6 +129,8 @@ function SettingsForm({ initial }: { initial: AdminSettings }) {
         contactPhone: draft.contactPhone,
         freeShippingMessage: draft.freeShippingMessage,
         freeShippingThresholdCents,
+        shippingBaseCents,
+        shippingPerKgCents,
         installmentMessage: draft.installmentMessage,
         creditMaxInstallments,
         creditInterestBps,
@@ -199,6 +211,11 @@ function SettingsForm({ initial }: { initial: AdminSettings }) {
           </div>
         </Panel>
         <Panel title="Frete e pagamento">
+          <div className="mb-4 grid gap-3 sm:grid-cols-2">
+            <Field label="Tarifa base de frete (R$)"><TextInput inputMode="decimal" value={draft.shippingBase} onChange={event => patch({ shippingBase: event.target.value })} /></Field>
+            <Field label="Tarifa de frete por kg (R$)"><TextInput inputMode="decimal" value={draft.shippingPerKg} onChange={event => patch({ shippingPerKg: event.target.value })} /></Field>
+            <p className="text-xs text-ink-500 sm:col-span-2">A loja soma a tarifa base ao valor por kg cobrável. É usado o maior entre o peso real e o peso cubado, arredondado para cima. Sem tarifa ou medidas completas, o frete é confirmado pelo WhatsApp.</p>
+          </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Frete grátis a partir de">
               <TextInput value={draft.freeShipping} onChange={(event) => patch({ freeShipping: event.target.value })} placeholder="199,00" />
